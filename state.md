@@ -1,5 +1,12 @@
 # Project State
 
+- Admin Paths Feature — Nigerian "Income Jail" Levels (`/admin/paths`, `/api/admin/paths`):
+  - **Sidebar Navigation**: Added `"Paths"` (`id: "paths"`, `href: "/admin/paths"`, `GitBranch` icon) to both `src/components/admin/AdminSidebar.tsx` (`ADMIN_SIDEBAR_ITEMS`) and `src/app/admin/page.tsx` (`SIDEBAR_ITEMS`).
+  - **Horizontal Linked Roadmap (Desktop & Mobile)**: Built `src/components/admin/paths/PathsView.tsx` with a horizontal linked node chain (`flex-row flex-nowrap overflow-x-auto`) on both desktop and mobile viewports, featuring concentric color-coded rings, directional dashed links, and Naira thresholds (`₦0–₦500K`, `₦500K–₦5M`, `₦5M–₦50M`, `₦50M–₦500M`).
+  - **Three.js 3D Level Illustrations**: Installed `three` and `@types/three` and created `src/components/admin/paths/Level3DIllustration.tsx` rendering distinct interactive 3D WebGL sculptures for Levels 1–4 (Foundation, Core, Advanced, Mastery) with pointer-drag rotation in the modal and clean resource disposal.
+  - **Interactive Detail & Notes Popup**: Built `src/components/admin/paths/LevelDetailModal.tsx` showing full level details, action-item checklists, current-level toggle, and persistent personal notes backed by `/api/admin/paths` (`prisma.setting` key `admin_life_paths_v1`).
+  - **Localized Reference Sections**: Included "US to Nigeria Swaps" and "Nigeria-Specific Cautions" panels in `src/lib/paths/incomeJailData.ts`.
+
 - Learning Lab (`/admin/lab`) & Public Showcase (`/demo`) [Phase 1 & Phase 2 Complete]:
   - **Prisma Data Model & Migration**:
     - Added `LabEntry` model with enums `DemoType` (`SANDBOX`, `COMPONENT`, `API_TESTER`, `EXPLAINER`, `SELF_CHECK`) and `LabStatus` (`LEARNING`, `PRACTICING`, `CONFIRMED`).
