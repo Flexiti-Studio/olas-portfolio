@@ -27,6 +27,7 @@ import {
   LogOut,
   FlaskConical,
   GitBranch,
+  CalendarClock,
 } from "lucide-react";
 
 export interface SidebarItem {
@@ -50,6 +51,7 @@ export const ADMIN_SIDEBAR_ITEMS: SidebarItem[] = [
   { id: "interview-prep", label: "Study", icon: MessageSquare, desc: "Notes & questions" },
   { id: "lab", label: "Learning Lab", icon: FlaskConical, desc: "Interactive Demos", href: "/admin/lab" },
   { id: "paths", label: "Paths", icon: GitBranch, desc: "Life & wealth levels", href: "/admin/paths" },
+  { id: "routine", label: "Routine", icon: CalendarClock, desc: "Weekly daily routine", href: "/admin/routine" },
   { id: "salary-benchmarker", label: "Salary Benchmarker", icon: DollarSign, desc: "Compare offers" },
   { id: "budget-strategy", label: "Budget Strategy", icon: PiggyBank, desc: "50/30/20 Budgeting" },
   { id: "lifestyle-cost", label: "Lifestyle Cost", icon: PiggyBank, desc: "Income vs Expenses" },

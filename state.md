@@ -1,5 +1,13 @@
 # Project State
 
+- Admin Routine Feature — Monday to Sunday Daily Cadence (`/admin/routine`, `/api/admin/routine`):
+  - **Sidebar Navigation**: Added `"Routine"` (`id: "routine"`, `href: "/admin/routine"`, `CalendarClock` icon) to both `src/components/admin/AdminSidebar.tsx` (`ADMIN_SIDEBAR_ITEMS`) and `src/app/admin/page.tsx` (`SIDEBAR_ITEMS`).
+  - **Horizontal Linked Weekly Chain (Desktop & Mobile)**: Built `src/components/admin/routine/RoutineView.tsx` displaying Monday–Sunday in a horizontal linked chain (`flex-row flex-nowrap overflow-x-auto`) on both desktop and mobile, reusing `Level3DIllustration` Three.js emblems, automatically highlighting today's day, and showing a Today's Routine check-off grid with native checkboxes.
+  - **Morning / Afternoon / Evening Popup Setup**: Built `src/components/admin/routine/DayRoutineModal.tsx` with period tabs (`Morning`, `Afternoon`, `Evening`), `<input type="time">` start/end time pickers, inline editing, `↑`/`↓` reordering + "Sort by time", completion toggles, "Copy schedule from another day", and "Sync to Other Days" (`Weekdays` / `All Days` / individual day toggles).
+  - **Streak Counter & Check-Off Calendar**: Built `src/components/admin/routine/RoutineCalendarAndStreak.tsx` under Today's Routine showing Current Streak, Best Streak, Days Active, Checked Today, and a monthly calendar displaying daily checked-off counts (`completed/total`).
+  - **Vision Board Slider Modal**: Added a `Vision Board` button on `/admin/routine` opening `src/components/admin/routine/VisionBoardModal.tsx` with an interactive image slider, thumbnail strip, full-screen toggle, zoom (`100%–400%` via buttons, wheel, or double-click) + pan, URL/file upload (`/api/uploads`), and deletion.
+  - **Persistent Storage**: Backed by `/api/admin/routine` using `prisma.setting` (`admin_weekly_routine_v1`) storing `routine`, `history` (by `YYYY-MM-DD`), and `visionBoard`.
+
 - Admin Paths Feature — Nigerian "Income Jail" Levels (`/admin/paths`, `/api/admin/paths`):
   - **Sidebar Navigation**: Added `"Paths"` (`id: "paths"`, `href: "/admin/paths"`, `GitBranch` icon) to both `src/components/admin/AdminSidebar.tsx` (`ADMIN_SIDEBAR_ITEMS`) and `src/app/admin/page.tsx` (`SIDEBAR_ITEMS`).
   - **Horizontal Linked Roadmap (Desktop & Mobile)**: Built `src/components/admin/paths/PathsView.tsx` with a horizontal linked node chain (`flex-row flex-nowrap overflow-x-auto`) on both desktop and mobile viewports, featuring concentric color-coded rings, directional dashed links, and Naira thresholds (`₦0–₦500K`, `₦500K–₦5M`, `₦5M–₦50M`, `₦50M–₦500M`).
