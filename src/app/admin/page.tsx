@@ -51,7 +51,7 @@ import CreatorsManagerPage from "@/app/admin/creators/page";
 import CareerPage from "@/app/admin/career/page";
 import BankAccounts from "@/components/admin/BankAccounts";
 import SocialTemplates from "@/components/admin/SocialTemplates";
-import { Brain, Focus, PiggyBank, Landmark, GitBranch, CalendarClock } from "lucide-react";
+import { Brain, Focus, PiggyBank, Landmark, GitBranch, CalendarClock, Clapperboard } from "lucide-react";
 import SpeedApplier from "@/components/task/SpeedApplier";
 import PurchaseAffordabilityCalculator from "@/components/admin/PurchaseAffordabilityCalculator";
 import SalaryBenchmarker from "@/components/admin/SalaryBenchmarker";
@@ -72,6 +72,7 @@ const SIDEBAR_ITEMS = [
   { id: "interview-prep", label: "Study", icon: MessageSquare, desc: "Notes & questions" },
   { id: "paths", label: "Paths", icon: GitBranch, desc: "Life & wealth levels", href: "/admin/paths" },
   { id: "routine", label: "Routine", icon: CalendarClock, desc: "Weekly daily routine", href: "/admin/routine" },
+  { id: "production", label: "Production", icon: Clapperboard, desc: "Video scripts & assets", href: "/admin/production" },
   { id: "salary-benchmarker", label: "Salary Benchmarker", icon: DollarSign, desc: "Compare offers" },
   { id: "budget-strategy", label: "Budget Strategy", icon: PiggyBank, desc: "50/30/20 Budgeting" },
   { id: "lifestyle-cost", label: "Lifestyle Cost", icon: PiggyBank, desc: "Income vs Expenses" },

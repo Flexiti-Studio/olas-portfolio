@@ -1088,3 +1088,104 @@ model LabEntry {
   @@index([isPublic, featured])
   @@map("lab_entries")
 }
+
+// -----------------------------------------------------------------------------
+// VIDEO PRODUCTION (/admin/production)
+// Campaign (e.g. The Builder's Library) -> content (one video) -> stage versions.
+// Each stage (idea, script, assets, voice, ready, published) keeps its own
+// versions; one is current per stage and the zip export uses the current ones.
+// The zip mirrors the Remotion project: videos/<slug>/*.md, public/<slug>/...
+// ({slug} in asset paths is replaced at export).
+// -----------------------------------------------------------------------------
+
+model ProductionCampaign {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String?  @db.Text
+  sectionTemplate Json     @default("[]") // string[]: script sections new scripts start with
+  wordsPerMinute  Int      @default(150)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contents VideoProduction[]
+}
+
+model VideoProduction {
+  id          String             @id @default(cuid())
+  campaignId  String
+  campaign    ProductionCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  slug        String // folder name in the video project
+  title       String
+  description String?            @db.Text
+  status      String             @default("idea") // idea, script, assets, voice, ready, published
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  versions  StageVersion[]
+  assets    ProductionAsset[]
+  resources ProductionResource[]
+
+  @@unique([campaignId, slug])
+}
+
+model StageVersion {
+  id           String          @id @default(cuid())
+  productionId String
+  production   VideoProduction @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  stage        String // idea | script | assets | voice | ready | published
+  name         String // "v1", "Shorter hook"...
+  isCurrent    Boolean         @default(false)
+  data         Json            @default("{}") // stage-specific: sections, doc, titleOptions, youtubeUrl...
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  assets ProductionAsset[]
+
+  @@index([productionId, stage])
+}
+
+model ProductionAsset {
+  id           String          @id @default(cuid())
+  productionId String
+  production   VideoProduction @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  versionId    String
+  version      StageVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  kind         String // image, video, voiceover, music, sfx, thumbnail, reference, document, other
+  code         String? // IMG01, VID01 (from media.md), or the take number
+  label        String
+  path         String // path inside the zip, e.g. public/{slug}/img01-first-phone.jpg
+  source       String          @default("upload") // upload | link | slot (placeholder, nothing attached yet)
+  r2Key        String? // shared by copies made when a version is duplicated
+  url          String?
+  fileName     String?
+  mimeType     String?
+  size         Int?
+  licence      String?         @db.Text
+  order        Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([productionId])
+  @@index([versionId])
+}
+
+model ProductionResource {
+  id           String          @id @default(cuid())
+  productionId String
+  production   VideoProduction @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  kind         String          @default("article") // article, book, video, report, website, interview, dataset, other
+  title        String
+  url          String?
+  author       String? // author / publisher
+  published    String? // date as written in the source
+  claims       String? // claim codes it supports, e.g. "C1, C4"
+  section      String? // script section it supports
+  status       String          @default("unverified") // unverified, verified, disputed
+  notes        String?         @db.Text
+  order        Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([productionId])
+}
