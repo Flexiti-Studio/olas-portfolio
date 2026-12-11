@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
+import { ArrowRight, BriefcaseBusiness, CalendarCheck } from 'lucide-react';
 
 interface HeroData {
   availability?: string;
@@ -11,76 +12,138 @@ interface HeroData {
   tags?: string[];
 }
 
-export function Hero({ data }: { data?: HeroData }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+const FALLBACK_PORTRAIT_SRC = '/images/ola.png';
 
-  useEffect(() => {
-    // Manually force play on mount to bypass strict browser autoplay blocking
-    if (videoRef.current) {
-      videoRef.current.defaultMuted = true;
-      videoRef.current.muted = true;
-      videoRef.current.play().catch((e) => console.log("Autoplay prevented:", e));
-    }
-  }, []);
+const FIRST_NAME = 'Ola';
+const LAST_NAME = 'Olasunkanmi';
+
+const DEFAULT_DESCRIPTION =
+  "I’m a full-stack developer based in Lagos, Nigeria. I specialize in building MVPs, SaaS platforms, and AI-powered systems using modern technologies like Next.js, Node.js, and React Native.\n\nI help startups, businesses, and educational organizations transform ideas into scalable digital products.";
+
+const DEFAULT_TAGS = ['Full-Stack Developer', 'SaaS Builder', 'Mobile Developer', 'AI Systems Enthusiast'];
+
+const STACK = ['Next.js', 'React', 'Node.js', 'TypeScript', 'React Native', 'Prisma', 'Tailwind CSS'];
+
+const PILLS = [
+  { label: 'View Projects', href: '#projects', icon: ArrowRight },
+  { label: 'Hire Me', href: '/contact', icon: BriefcaseBusiness },
+  { label: 'Book a Consultation', href: '/contact', icon: CalendarCheck },
+];
+
+// portraitSrc comes from page.tsx: the transparent 3D cut-out when that file exists.
+export function Hero({ data, portraitSrc = FALLBACK_PORTRAIT_SRC }: { data?: HeroData; portraitSrc?: string }) {
+  const isCutout = portraitSrc !== FALLBACK_PORTRAIT_SRC;
+
+  const tags = data?.tags?.length ? data.tags : DEFAULT_TAGS;
+  const [intro, ...rest] = (data?.description || DEFAULT_DESCRIPTION).split(/\n\s*\n/);
+  const more = rest.join('\n\n');
 
   return (
-    <section className="relative w-full min-h-[90vh] flex items-center overflow-hidden bg-black border-b border-[#e5e7eb] dark:border-[#222f49]">
-      {/* Video Background */}
-      <video
-        ref={videoRef}
-        src="/video/hero-video.mp4"
-        autoPlay
-        loop
-        muted
-        playsInline
-        poster="/images/hero-image.png"
-        className="absolute inset-0 w-full h-full object-cover z-0"
+    <section className="relative w-full overflow-hidden bg-white dark:bg-[#0a0f1e] border-b border-[#e5e7eb] dark:border-[#222f49]">
+      {/* Faint grid, fading out from the centre */}
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[linear-gradient(to_right,rgba(17,20,24,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(17,20,24,0.05)_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,black_30%,transparent_100%)]"
       />
+      {/* Accent glow behind the portrait */}
+      <div aria-hidden className="absolute left-1/2 top-24 -translate-x-1/2 size-[520px] md:size-[680px] rounded-full bg-primary/15 dark:bg-primary/25 blur-[120px]" />
 
-      {/* Gradient Overlay for Text Readability */}
-      <div className="absolute inset-0 z-0 bg-gradient-to-b from-white/80 via-white/45 to-transparent dark:from-[#0a0f1e]/85 dark:via-[#0a0f1e]/50 dark:to-transparent md:bg-gradient-to-r md:from-white/95 md:via-white/80 md:to-transparent md:dark:from-[#0a0f1e]/95 md:dark:via-[#0a0f1e]/85 md:dark:to-transparent backdrop-blur-[1px] md:backdrop-blur-[2px]" />
+      <div className="relative z-10 w-full max-w-[1280px] mx-auto px-4 md:px-10 pt-6 md:pt-8 pb-16 md:pb-24">
+        {/* Pill actions */}
+        <nav aria-label="Hero actions" className="flex flex-wrap justify-center sm:justify-between gap-3">
+          {PILLS.map(({ label, href, icon: Icon }) => (
+            <Link
+              key={label}
+              href={href}
+              className="group inline-flex items-center gap-2.5 rounded-full border border-primary/25 dark:border-primary/30 bg-white/80 dark:bg-[#101827]/80 backdrop-blur-md py-1.5 pl-1.5 pr-4 text-sm md:text-base font-semibold text-[#111418] dark:text-white shadow-sm hover:border-primary/60 hover:-translate-y-0.5 transition-all"
+            >
+              <span className="grid place-items-center size-7 md:size-8 rounded-full bg-primary text-white shadow-[0_0_14px_rgba(13,89,242,0.45)]">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              {label}
+            </Link>
+          ))}
+        </nav>
 
-      <div className="relative z-10 w-full px-4 md:px-10 max-w-[1280px] mx-auto py-12 sm:py-20 lg:py-32">
-        <div className="flex flex-col gap-6 max-w-3xl">
-          <div className="flex flex-col gap-3 sm:gap-4 text-left">
-            <div className="inline-flex items-center gap-2 self-start rounded-full bg-primary/20 dark:bg-primary/30 px-3 py-1.5 text-xs font-bold text-primary dark:text-blue-300 uppercase tracking-wide backdrop-blur-md border border-primary/20">
-              <span className="size-2 rounded-full bg-green-500 animate-pulse"></span> {data?.availability || 'Available for work'}
+        {/* Stage: intro | portrait + name | description */}
+        <div className="mt-8 md:mt-12 grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,460px)_1fr] items-center gap-8 lg:gap-6">
+          <div className="order-2 lg:order-1 flex flex-col gap-4 text-center lg:text-left items-center lg:items-start">
+            <span className="hidden lg:block h-px w-36 bg-primary/70" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 dark:bg-primary/20 px-3 py-1 text-xs font-bold text-primary dark:text-blue-300 uppercase tracking-wide border border-primary/20">
+              <span className="size-2 rounded-full bg-green-500 animate-pulse" />
+              {data?.availability || 'Available for work'}
             </div>
-            <h2 className="text-lg md:text-2xl font-bold text-[#111418] dark:text-white drop-shadow-sm">
-              {data?.greeting || "Hi, I'm Ola Olasunkanmi."}
+            <h2 className="text-xl md:text-2xl font-medium leading-snug text-[#111418] dark:text-white">
+              {data?.greeting || `Hi, I'm ${FIRST_NAME} ${LAST_NAME}.`}
+              <span className="block text-[#475569] dark:text-[#94a3b8]">
+                {tags.slice(0, 2).join(' & ')}
+              </span>
             </h2>
-            <h1 className="text-[#111418] dark:text-white text-3xl sm:text-5xl lg:text-7xl font-black leading-[1.1] tracking-tight drop-shadow-lg">
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-500">{data?.headline || "Building scalable SaaS & AI systems."}</span>
-            </h1>
-            <h2 className="text-[#334155] dark:text-[#cbd5e1] text-base sm:text-lg lg:text-xl font-medium leading-relaxed max-w-2xl drop-shadow-md whitespace-pre-line">
-              {data?.description || "I’m a full-stack developer based in Lagos, Nigeria. I specialize in building MVPs, SaaS platforms, and AI-powered systems using modern technologies like Next.js, Node.js, and React Native.\n\nI help startups, businesses, and educational organizations transform ideas into scalable digital products."}
-            </h2>
-          </div>
-          
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4 sm:pt-6 w-full max-w-md sm:max-w-none">
-            <Link className="flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 sm:h-14 px-6 sm:px-8 bg-primary text-white text-base sm:text-lg font-bold leading-normal tracking-[0.015em] shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.6)] hover:-translate-y-1 transition-all duration-300 w-full sm:w-auto text-center" href="#projects">
-              View Projects
-            </Link>
-            <Link className="flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 sm:h-14 px-6 sm:px-8 bg-white/80 dark:bg-[#1a2332]/80 backdrop-blur-md border border-[#e5e7eb] dark:border-[#2f3e5e] text-[#111418] dark:text-white text-base sm:text-lg font-bold leading-normal tracking-[0.015em] hover:bg-white dark:hover:bg-[#2f3e5e] transition-all shadow-lg hover:-translate-y-1 w-full sm:w-auto text-center" href="/contact">
-              Hire Me
-            </Link>
-            <Link className="flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 sm:h-14 px-6 sm:px-8 border-2 border-primary/30 text-primary dark:text-blue-400 text-base sm:text-lg font-bold leading-normal tracking-[0.015em] hover:border-primary/80 transition-all backdrop-blur-sm shadow-lg hover:-translate-y-1 w-full sm:w-auto text-center" href="/contact">
-              Book a Consultation
-            </Link>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-6 sm:pt-8">
-            {(data?.tags || ['Full-Stack Developer', 'SaaS Builder', 'Mobile Developer', 'AI Systems Enthusiast']).map((tag) => (
-              <span key={tag} className="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-neutral-800 dark:text-neutral-200 backdrop-blur-sm shadow-sm transition-all duration-300 hover:bg-black/10 dark:hover:bg-white/10">
+          <div className="order-1 lg:order-2 relative mx-auto w-full max-w-[340px] sm:max-w-[420px] lg:max-w-none aspect-[4/5]">
+            <Image
+              src={portraitSrc}
+              alt={`${FIRST_NAME} ${LAST_NAME}`}
+              fill
+              preload
+              sizes="(min-width: 1024px) 460px, 420px"
+              className={
+                isCutout
+                  ? 'object-contain object-bottom [mask-image:linear-gradient(to_bottom,black_62%,transparent_96%)]'
+                  : 'object-cover object-top [mask-image:radial-gradient(ellipse_48%_52%_at_50%_40%,black_45%,transparent_100%)]'
+              }
+            />
+            <div className="absolute inset-x-0 bottom-[6%] flex flex-col items-center pointer-events-none">
+              <span className="text-xs md:text-sm font-bold uppercase tracking-[0.6em] pl-[0.6em] text-blue-100 dark:text-blue-300 [text-shadow:0_1px_8px_rgba(0,0,0,0.7)] dark:[text-shadow:0_1px_10px_rgba(0,0,0,0.9)]">
+                {LAST_NAME}
+              </span>
+              <span
+                aria-hidden
+                className="font-black leading-[0.85] tracking-tighter text-[6.5rem] sm:text-[8rem] lg:text-[9.5rem] text-transparent bg-clip-text bg-gradient-to-b from-[#111418] to-[#64748b] dark:from-white dark:to-[#94a3b8] drop-shadow-[0_8px_24px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              >
+                {FIRST_NAME}
+              </span>
+            </div>
+          </div>
+
+          <p className="order-3 text-sm md:text-base leading-relaxed text-[#334155] dark:text-[#cbd5e1] text-center lg:text-justify max-w-md mx-auto lg:mx-0 lg:justify-self-end">
+            {intro}
+          </p>
+        </div>
+
+        {/* Stack wordmarks */}
+        <ul aria-label="Tech stack" className="mt-8 md:mt-10 flex flex-wrap justify-center gap-x-8 md:gap-x-10 gap-y-3">
+          {STACK.map((name) => (
+            <li key={name} className="text-base md:text-xl font-bold tracking-tight text-[#111418]/35 dark:text-white/30 hover:text-[#111418]/70 dark:hover:text-white/70 transition-colors">
+              {name}
+            </li>
+          ))}
+        </ul>
+
+        {/* Headline block */}
+        <div className="mt-14 md:mt-20 flex flex-col gap-4 max-w-4xl">
+          <span className="h-px w-36 bg-primary/70" />
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold leading-tight tracking-tight text-[#111418] dark:text-white">
+            {data?.headline || 'Building scalable SaaS & AI systems.'}
+          </h1>
+          {more && (
+            <p className="text-sm md:text-base leading-relaxed text-[#475569] dark:text-[#94a3b8] max-w-3xl whitespace-pre-line">
+              {more}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-2">
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg bg-[#f5f6f8] dark:bg-white/5 border border-black/10 dark:border-white/10 text-neutral-700 dark:text-neutral-200"
+              >
                 {tag}
               </span>
             ))}
           </div>
         </div>
       </div>
-      
-      {/* Bottom fade into next section */}
-      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white dark:from-[#151c2b] to-transparent pointer-events-none z-10" />
     </section>
   );
 }

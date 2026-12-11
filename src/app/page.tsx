@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { Header } from "@/components/layout/Header";
 import { Hero } from "@/components/sections/Hero";
 import { About } from "@/components/sections/About";
@@ -9,7 +11,13 @@ import { ContactCTA } from "@/components/sections/ContactCTA";
 import { client } from "@/sanity/lib/client";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 
+// The transparent 3D cut-out replaces the headshot when the file is present.
+const HERO_PORTRAIT = "/images/3d ola.png";
+
 export default async function Home() {
+  const heroPortrait = existsSync(path.join(process.cwd(), "public", "images", "3d ola.png"))
+    ? HERO_PORTRAIT
+    : undefined;
   let heroData = null;
   let aboutData = null;
   let skillsData = null;
@@ -40,7 +48,7 @@ export default async function Home() {
       <Header />
       <main className="flex-grow flex flex-col items-center w-full">
         <ScrollReveal className="w-full" direction="none">
-          <Hero data={heroData || undefined} />
+          <Hero data={heroData || undefined} portraitSrc={heroPortrait} />
         </ScrollReveal>
         
         <ScrollReveal className="w-full">

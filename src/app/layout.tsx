@@ -38,7 +38,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
             try {
-              if (localStorage.theme === 'light') {
+              // Every visit opens dark; a light choice lasts only for this tab session.
+              localStorage.removeItem('theme');
+              if (sessionStorage.getItem('theme') === 'light') {
                 document.documentElement.classList.remove('dark');
               } else {
                 document.documentElement.classList.add('dark');
