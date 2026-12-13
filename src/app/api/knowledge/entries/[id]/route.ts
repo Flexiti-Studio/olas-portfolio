@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 import { Pinecone } from "@pinecone-database/pinecone";
@@ -6,6 +7,9 @@ import { Pinecone } from "@pinecone-database/pinecone";
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     const entry = await prisma.knowledgeEntry.findUnique({
@@ -24,6 +28,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     const body = await req.json();
@@ -92,6 +99,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 const SETTINGS_KEY = "admin_life_paths_v1";
@@ -22,6 +23,9 @@ const DEFAULT_STATE: PathProgressState = {
 };
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const record = await prisma.setting.findUnique({
       where: { key: SETTINGS_KEY },
@@ -44,6 +48,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = (await req.json()) as Partial<PathProgressState>;
 

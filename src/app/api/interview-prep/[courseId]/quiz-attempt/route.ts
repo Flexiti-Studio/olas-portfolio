@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 
 export async function POST(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { quizId, answers, score, passed } = await req.json();
 

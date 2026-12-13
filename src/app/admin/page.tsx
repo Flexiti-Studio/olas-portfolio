@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loginAdmin, logoutAdmin } from "@/lib/adminLogin";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FileText,
@@ -64,6 +65,7 @@ const SIDEBAR_ITEMS = [
 
   { id: "widget-updates", label: "Widget Updates", icon: Download, desc: "Desktop auto-updater" },
   { id: "speed-dashboard", label: "Speed Apply", icon: Zap, desc: "Personal Auto Applier" },
+  { id: "training", label: "Training", icon: GraduationCap, desc: "Teach Ask Bot about you", href: "/admin/training" },
   { id: "career", label: "Career", icon: Compass, desc: "Career goals & profile" },
   { id: "job-tracker", label: "Application Tracker", icon: Briefcase, desc: "Kanban pipeline" },
   { id: "gigs-tracker", label: "Gigs Tracker", icon: Briefcase, desc: "Freelance & gigs pipeline" },
@@ -222,9 +224,10 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code === "0806") {
+    const loginError = await loginAdmin(code);
+    if (!loginError) {
       setIsAuthenticated(true);
       if (typeof window !== "undefined") {
         localStorage.setItem("admin_authenticated", "true");
@@ -233,12 +236,13 @@ export default function AdminDashboard() {
       }
       setError("");
     } else {
-      setError("Incorrect code. Please try again.");
+      setError(loginError);
       setCode("");
     }
   };
 
   const handleLogout = () => {
+    logoutAdmin();
     if (typeof window !== "undefined") {
       localStorage.removeItem("admin_authenticated");
       sessionStorage.removeItem("admin_authenticated");

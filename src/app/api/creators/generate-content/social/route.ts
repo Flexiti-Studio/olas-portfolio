@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { projectId, contentId, platform } = await req.json();
     if (!projectId || !contentId || !platform) {

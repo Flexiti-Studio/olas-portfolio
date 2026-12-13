@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug } = await params;
     const record = await prisma.cvRecord.findUnique({
@@ -32,6 +36,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug } = await params;
     const record = await prisma.cvRecord.delete({

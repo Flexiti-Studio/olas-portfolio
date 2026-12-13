@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import type { Prisma } from "@prisma/client";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { isStageId, newSectionId } from "@/lib/production/paths";
@@ -25,6 +26,9 @@ function blankData(stage: string, template: string[], title: string): Prisma.Inp
  * re-uploaded). The new version becomes the current one.
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/production/[id]/versions">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   try {
     const body = await req.json();

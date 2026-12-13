@@ -1,8 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import { Plus, MoreVertical, Building, Clock, Target, Calendar as CalendarIcon, ChevronLeft, ChevronRight, LayoutGrid, Search, Filter, X, GraduationCap } from "lucide-react";
+import { Plus, MoreVertical, Building, Clock, Target, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Columns3, LayoutGrid, Search, Filter, X, GraduationCap } from "lucide-react";
 import { formatDistanceToNow, format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, addMonths, subMonths } from "date-fns";
 import ApplicationModal from "./ApplicationModal";
+import ApplicationGrid from "./ApplicationGrid";
+import DeleteApplicationDialog from "./DeleteApplicationDialog";
+import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 
 // Types
@@ -56,22 +59,7 @@ export default function ApplicationTracker() {
   const [menuOpenAppId, setMenuOpenAppId] = useState<string | null>(null);
   const [deleteConfirmAppId, setDeleteConfirmAppId] = useState<string | null>(null);
 
-  const handleDelete = async (appId: string) => {
-    try {
-      const res = await fetch(`/api/applications/${appId}`, { method: 'DELETE' });
-      if (res.ok) {
-        setApplications(apps => apps.filter(a => a.id !== appId));
-        setDeleteConfirmAppId(null);
-      } else {
-        alert('Failed to delete application.');
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Error deleting application.');
-    }
-  };
-
-  const [view, setView] = useState<'calendar' | 'kanban'>('kanban');
+  const [view, setView] = useState<'grid' | 'calendar' | 'kanban'>('grid');
   const [currentDate, setCurrentDate] = useState(new Date());
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -147,6 +135,24 @@ export default function ApplicationTracker() {
     return Array.from(s).sort();
   }, [applications]);
 
+  const changeStage = async (appId: string, stage: Stage) => {
+    // Optimistic UI update
+    setApplications(apps => apps.map(app => (app.id === appId ? { ...app, stage } : app)));
+
+    try {
+      const res = await fetch(`/api/applications/${appId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage })
+      });
+      if (!res.ok) throw new Error(`Stage update failed (${res.status})`);
+    } catch (error) {
+      console.error("Failed to update stage:", error);
+      toast.error("Could not change the stage. Please try again.");
+      fetchApplications();
+    }
+  };
+
   const handleDragEnd = async (result: DropResult) => {
     if (!result.destination) return;
 
@@ -155,22 +161,7 @@ export default function ApplicationTracker() {
     const appId = result.draggableId;
 
     if (sourceStage === destStage) return;
-
-    // Optimistic UI update
-    setApplications(apps => apps.map(app =>
-      app.id === appId ? { ...app, stage: destStage } : app
-    ));
-
-    try {
-      await fetch(`/api/applications/${appId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage: destStage })
-      });
-    } catch (error) {
-      console.error("Failed to update stage:", error);
-      fetchApplications();
-    }
+    await changeStage(appId, destStage);
   };
 
   const handleCreate = async () => {
@@ -210,6 +201,8 @@ export default function ApplicationTracker() {
     }
   };
 
+  const appToDelete = applications.find(a => a.id === deleteConfirmAppId);
+
   const getAppsByStage = (stage: Stage) => filteredApps.filter(a => a.stage === stage);
 
   // Calendar logic
@@ -246,14 +239,14 @@ export default function ApplicationTracker() {
     <div className="flex flex-col h-full bg-zinc-950 text-white rounded-2xl border border-zinc-800 p-6 overflow-hidden relative">
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div className="flex flex-col mb-6 gap-4">
         <div>
           <h2 className="text-2xl font-bold">Application Tracker</h2>
           <p className="text-zinc-400 text-sm mt-1">Track your job applications and pipeline.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:w-64">
+        <div className="flex flex-col gap-3">
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
             <input
               type="text"
@@ -283,7 +276,14 @@ export default function ApplicationTracker() {
             {uniqueTags.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
 
-          <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+          <div className="flex self-start items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+            <button
+              onClick={() => setView('grid')}
+              className={`p-1.5 rounded-md transition-colors ${view === 'grid' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-white'}`}
+              title="Grid View"
+            >
+              <LayoutGrid size={16} />
+            </button>
             <button
               onClick={() => setView('calendar')}
               className={`p-1.5 rounded-md transition-colors ${view === 'calendar' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-white'}`}
@@ -296,7 +296,7 @@ export default function ApplicationTracker() {
               className={`p-1.5 rounded-md transition-colors ${view === 'kanban' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-white'}`}
               title="Kanban View"
             >
-              <LayoutGrid size={16} />
+              <Columns3 size={16} />
             </button>
           </div>
         </div>
@@ -306,6 +306,15 @@ export default function ApplicationTracker() {
         <div className="flex-1 flex items-center justify-center">
           <p className="text-zinc-500">Loading pipeline...</p>
         </div>
+      ) : view === 'grid' ? (
+        <ApplicationGrid
+          key={`${searchQuery}|${stageFilter}|${tagFilter}`} // back to page 1 when the filters change
+          applications={filteredApps}
+          onAdd={() => openAddModal()}
+          onOpen={openAppPreview}
+          onDelete={setDeleteConfirmAppId}
+          onStageChange={changeStage}
+        />
       ) : view === 'calendar' ? (
         /* Calendar View */
         <div className="flex-1 flex flex-col overflow-hidden">
@@ -741,42 +750,13 @@ export default function ApplicationTracker() {
         )}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
-      <AnimatePresence>
-        {deleteConfirmAppId && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative"
-            >
-              <h3 className="text-xl font-bold mb-2">Delete Application</h3>
-              <p className="text-sm text-zinc-400 mb-6">Are you sure you want to delete this application? This action cannot be undone.</p>
-              
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setDeleteConfirmAppId(null)}
-                  className="flex-1 bg-zinc-950 border border-zinc-800 text-white p-2.5 rounded-xl text-sm font-semibold hover:bg-zinc-800 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => handleDelete(deleteConfirmAppId)}
-                  className="flex-1 bg-red-600 text-white p-2.5 rounded-xl text-sm font-semibold hover:bg-red-500 transition-colors"
-                >
-                  Delete
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {appToDelete && (
+        <DeleteApplicationDialog
+          application={appToDelete}
+          onClose={() => setDeleteConfirmAppId(null)}
+          onDeleted={(id) => setApplications(apps => apps.filter(a => a.id !== id))}
+        />
+      )}
 
       {/* Application Detail Slide-over Modal */}
       {selectedAppId && (

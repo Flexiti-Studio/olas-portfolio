@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
@@ -10,6 +11,9 @@ const suggestSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const result = suggestSchema.safeParse(body);

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
+import { internalFetch, requireAdminOrInternal } from "@/lib/internalRequest";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -9,6 +11,9 @@ function formatDateLabel(date: Date) {
 }
 
 export async function GET(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     if (searchParams.get("list") === "true") {
@@ -26,7 +31,7 @@ export async function GET(req: Request) {
     if (periodId) {
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-      const res = await fetch(`${protocol}://${host}/api/budgeting/strategy?periodId=${periodId}`);
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/strategy?periodId=${periodId}`);
       const json = await res.json();
       return NextResponse.json(json);
     }
@@ -53,6 +58,9 @@ const createPeriodSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const result = createPeriodSchema.safeParse(body);

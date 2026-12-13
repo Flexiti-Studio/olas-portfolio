@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import OpenAI from "openai";
 import { prisma } from "@/lib/prisma";
 
@@ -7,6 +8,9 @@ const openai = new OpenAI({
 });
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { jobDescription, prompt, baseProfileText } = await req.json();
 

@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 import openai from '@/lib/openai';
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { r2Client, getBucketName, getPublicUrl } from "@/lib/r2";
 
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     let templates = await prisma.template.findMany({
       orderBy: { created_at: 'desc' }
@@ -78,6 +82,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const formData = await req.formData();
     const name = formData.get('name') as string;

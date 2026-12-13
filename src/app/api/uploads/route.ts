@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import {
   r2Client,
   getBucketName,
@@ -11,6 +12,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const key = searchParams.get("key");
@@ -42,7 +46,7 @@ export async function GET(request: Request) {
     const headers: Record<string, string> = {
       "Content-Type": contentType,
       "Content-Disposition": isDownload ? `attachment; filename="${filename}"` : "inline",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "private, max-age=31536000, immutable",
       "Accept-Ranges": "bytes",
     };
 
@@ -67,6 +71,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const form = await request.formData();
     const file = form.get("file") as any;
@@ -103,6 +110,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const key = searchParams.get("key");

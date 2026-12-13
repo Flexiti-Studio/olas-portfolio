@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdminOrInternal } from "@/lib/internalRequest";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 
@@ -19,6 +20,9 @@ type SubcategoryHistory = {
 };
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const allPeriods = await prisma.period.findMany({
       orderBy: { startDate: 'desc' },

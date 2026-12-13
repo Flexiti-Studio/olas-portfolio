@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { DEFAULT_SECTION_TEMPLATE, slugify } from "@/lib/production/paths";
 
@@ -6,6 +7,9 @@ export const dynamic = "force-dynamic";
 
 /** All campaigns with how many contents each has, per stage. */
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const rows = await withPrismaRetry(() =>
       prisma.productionCampaign.findMany({
@@ -27,6 +31,9 @@ export async function GET() {
 
 /** Body: { name, description?, sectionTemplate?: string[], wordsPerMinute? } */
 export async function POST(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const name = String(body?.name ?? "").trim();

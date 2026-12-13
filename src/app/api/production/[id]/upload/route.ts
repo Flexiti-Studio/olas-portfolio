@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { prisma } from "@/lib/prisma";
 import { r2Client, getBucketName, PutObjectCommand } from "@/lib/r2";
@@ -16,6 +17,9 @@ export const dynamic = "force-dynamic";
  * Used when the bucket's CORS rules block the direct PUT (e.g. on localhost).
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/production/[id]/upload">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   const exists = await prisma.videoProduction.findUnique({ where: { id }, select: { id: true } });
   if (!exists) return NextResponse.json({ error: "Not found" }, { status: 404 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { supabase } from '@/lib/supabase';
 
 const defaultTemplateData = {
@@ -44,6 +45,9 @@ const defaultTemplateData = {
 };
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     // Check if default already exists
     const { data: existing, error: fetchError } = await supabase

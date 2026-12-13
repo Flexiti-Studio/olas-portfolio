@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -11,6 +12,9 @@ const r2BucketName = process.env.R2_BUCKET_NAME || "olasportfolio";
 const r2PublicBaseUrl = process.env.R2_PUBLIC_BASE_URL || "https://pub-611c6bf0623f4d68be69771944118b95.r2.dev";
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { filename, contentType } = body;

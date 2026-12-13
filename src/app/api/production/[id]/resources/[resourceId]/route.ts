@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resourceData } from "@/lib/production/resources";
 
@@ -7,6 +8,9 @@ export const dynamic = "force-dynamic";
 type Ctx = RouteContext<"/api/production/[id]/resources/[resourceId]">;
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, resourceId } = await ctx.params;
   try {
     const parsed = resourceData(await req.json(), false);
@@ -24,6 +28,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, resourceId } = await ctx.params;
   await prisma.productionResource.deleteMany({ where: { id: resourceId, productionId: id } });
   return NextResponse.json({ success: true });

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     const body = await req.json();
@@ -37,6 +41,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ course
 }
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { lessonId, title, estimatedMinutes, content } = body;
@@ -63,6 +70,9 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ cours
 }
 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const lessonId = searchParams.get("lessonId");

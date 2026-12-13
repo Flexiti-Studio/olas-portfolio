@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
+import { trainingForCv } from '@/lib/askBot/training';
 import openai from '@/lib/openai';
 import { supabase } from '@/lib/supabase';
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { templateId, jobDescription, instructions, tone } = await req.json();
 
@@ -21,13 +26,16 @@ export async function POST(req: NextRequest) {
     }
 
     const templateContent = JSON.stringify(template.sections, null, 2);
+    const training = await trainingForCv();
 
     const systemPrompt = `You are an expert CV writer. Tailor the candidate's CV to match the job description.
-Do not invent experience that does not exist in the base CV.
+Do not invent experience that does not exist in the base CV or the training notes.
 Use strong action verbs. Reorder and rewrite bullets to lead with what is most relevant to this specific role.`;
 
     const userPrompt = `BASE CV:
 ${templateContent}
+
+${training}
 
 JOB DESCRIPTION:
 ${jobDescription}

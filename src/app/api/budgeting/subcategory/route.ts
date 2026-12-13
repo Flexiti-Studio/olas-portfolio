@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { requireAdminOrInternal } from "@/lib/internalRequest";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const { categoryId, name } = await req.json();
 
@@ -24,6 +28,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

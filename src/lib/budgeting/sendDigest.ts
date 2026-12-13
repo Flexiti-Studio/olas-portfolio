@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { internalFetch } from "@/lib/internalRequest";
 import { BudgetDigest, WeeklySlice } from "@/components/emails/BudgetDigest";
 import openai from "@/lib/openai";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +14,7 @@ export async function sendDigest(host: string, protocol: string, periodId?: stri
       url.searchParams.set("periodId", periodId);
     }
     
-    const strategyRes = await fetch(url.toString(), { cache: "no-store" });
+    const strategyRes = await internalFetch(url.toString(), { cache: "no-store" });
     const strategyJson = await strategyRes.json();
 
     if (!strategyJson.success || !strategyJson.data) {

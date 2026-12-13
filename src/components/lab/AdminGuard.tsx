@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Lock, Loader2 } from "lucide-react";
+import { loginAdmin } from "@/lib/adminLogin";
 
 export function useAdminAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -24,7 +23,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAdminAuth();
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
-  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
 
   if (isLoading) {
     return (
@@ -34,14 +33,18 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcode === "1122" || passcode === "admin123") {
-      localStorage.setItem("admin_authenticated", "true");
-      window.location.reload();
-    } else {
-      setError("Invalid passcode");
+    setSubmitting(true);
+    const loginError = await loginAdmin(passcode);
+    if (loginError) {
+      setError(loginError);
+      setPasscode("");
+      setSubmitting(false);
+      return;
     }
+    localStorage.setItem("admin_authenticated", "true");
+    window.location.reload();
   };
 
   if (!isAuthenticated) {
@@ -53,7 +56,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="text-xl font-bold text-white text-center mb-2">Admin Access Required</h1>
           <p className="text-sm text-slate-400 text-center mb-6">
-            Enter your passcode to manage the Learning Lab.
+            Enter your passcode to continue.
           </p>
           <form onSubmit={handleLogin} className="space-y-4">
             <input
@@ -70,9 +73,10 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
             {error && <p className="text-xs text-rose-400 text-center">{error}</p>}
             <button
               type="submit"
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-xl text-sm transition-colors shadow-lg shadow-indigo-600/20"
+              disabled={submitting || !passcode}
+              className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium rounded-xl text-sm transition-colors shadow-lg shadow-indigo-600/20"
             >
-              Unlock Lab
+              {submitting ? "Checking..." : "Unlock"}
             </button>
           </form>
         </div>

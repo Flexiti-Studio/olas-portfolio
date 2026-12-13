@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     const { completedLessonId, currentModuleId, currentLessonId, finalQuizScore, flashcardSessionScore } = await req.json();

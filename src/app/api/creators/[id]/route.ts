@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,9 @@ export const dynamic = 'force-dynamic';
 const mockDbCache: Record<string, any> = {};
 
 export async function GET(req: Request, { params }: { params: any }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const resolvedParams = await params;
     const { id } = resolvedParams;
@@ -64,6 +68,9 @@ export async function GET(req: Request, { params }: { params: any }) {
 }
 
 export async function PUT(req: Request, { params }: { params: any }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const resolvedParams = await params;
     const { id } = resolvedParams;

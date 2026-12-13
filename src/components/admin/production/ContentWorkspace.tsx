@@ -34,6 +34,7 @@ import { PRODUCTION_STATUSES, STAGES, errMessage, type StageId } from "@/lib/pro
 import { api, type ContentFull, type StageVersion } from "@/lib/production/client";
 import { FlushRegistry } from "./versionDraft";
 import { StageEditor } from "./StageEditors";
+import ReadMore from "./ReadMore";
 import ResourcesPanel from "./ResourcesPanel";
 
 type View = StageId | "resources";
@@ -356,7 +357,9 @@ function Header({
                 <Pencil className="w-4 h-4" />
               </button>
             </h1>
-            {content.description && <p className="text-sm text-zinc-400 mt-1 max-w-3xl whitespace-pre-line">{content.description}</p>}
+            {content.description && (
+              <ReadMore text={content.description} className="text-sm text-zinc-400 mt-1 max-w-3xl whitespace-pre-line" />
+            )}
             <p className="text-[11px] text-zinc-500 font-mono mt-1">
               videos/{content.slug}/ · public/{content.slug}/
             </p>

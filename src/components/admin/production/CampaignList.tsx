@@ -3,11 +3,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Clapperboard, Loader2, Plus, FolderOpen } from "lucide-react";
+import { Clapperboard, Loader2, Plus, FolderOpen, Trash2 } from "lucide-react";
 import { PRODUCTION_STATUSES, errMessage } from "@/lib/production/paths";
 import { api, type CampaignSummary } from "@/lib/production/client";
 import { groupByDateNumbered } from "@/lib/production/dateGroups";
 import { DateSectionHeader, NumberBadge } from "./DateSection";
+import DeleteCampaignDialog from "./DeleteCampaignDialog";
 
 /** /admin/production: every campaign (e.g. The Builder's Library), and a form to start one. */
 export default function CampaignList() {
@@ -15,6 +16,7 @@ export default function CampaignList() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
+  const [toDelete, setToDelete] = useState<CampaignSummary | null>(null);
   // Date sections by last activity (the API already returns newest first).
   const groups = useMemo(() => groupByDateNumbered(items ?? [], (c) => c.updatedAt), [items]);
 
@@ -100,17 +102,17 @@ export default function CampaignList() {
               <DateSectionHeader label={section.label} count={section.items.length} noun="campaign" />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {section.items.map(({ item: c, n }) => (
+            <div key={c.id} className="relative">
             <Link
-              key={c.id}
               href={`/admin/production/${c.id}`}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 hover:border-amber-500/50 transition-colors flex flex-col gap-3"
+              className="h-full rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 hover:border-amber-500/50 transition-colors flex flex-col gap-3"
             >
               <div className="flex items-start gap-3">
                 <NumberBadge n={n} className="mt-2" />
                 <span className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center shrink-0">
                   <FolderOpen className="w-5 h-5 text-amber-400" />
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 pr-8">
                   <p className="font-semibold leading-snug">{c.name}</p>
                   <p className="text-xs text-zinc-500">
                     {c.contentCount} content{c.contentCount === 1 ? "" : "s"}
@@ -126,11 +128,34 @@ export default function CampaignList() {
                 ))}
               </div>
             </Link>
+            {/* Beside the link, not inside it: a button can't be nested in a link. */}
+            <button
+              type="button"
+              onClick={() => setToDelete(c)}
+              aria-label={`Delete ${c.name}`}
+              title="Delete campaign"
+              className="absolute right-3 top-3 rounded-lg p-2 text-zinc-500 hover:bg-red-500/10 hover:text-red-400 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+            </div>
           ))}
         </div>
             </div>
           ))}
         </div>
+      )}
+
+      {toDelete && (
+        <DeleteCampaignDialog
+          campaign={toDelete}
+          contentCount={toDelete.contentCount}
+          onClose={() => setToDelete(null)}
+          onDeleted={() => {
+            setItems((all) => all?.filter((c) => c.id !== toDelete.id) ?? null);
+            setToDelete(null);
+          }}
+        />
       )}
     </div>
   );

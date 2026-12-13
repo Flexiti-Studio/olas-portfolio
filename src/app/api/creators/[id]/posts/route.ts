@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request, { params }: { params: any }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const resolvedParams = await params;
     const { id } = resolvedParams;

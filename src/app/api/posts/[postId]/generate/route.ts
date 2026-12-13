@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 import { z } from "zod";
@@ -39,6 +40,9 @@ const platformLimits: Record<string, number> = {
 };
 
 export async function POST(req: Request, { params }: { params: any }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const resolvedParams = await params;
     const { postId } = resolvedParams;

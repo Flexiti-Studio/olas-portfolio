@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import type { Prisma } from "@prisma/client";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import {
@@ -33,6 +34,9 @@ function isHttpUrl(v: unknown): v is string {
  *  - { takesFromScript: true }  one voiceover slot per section of the current script
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/production/[id]/assets">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   try {
     const body = await req.json();

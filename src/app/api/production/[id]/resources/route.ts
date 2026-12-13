@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resourceData } from "@/lib/production/resources";
 
@@ -6,6 +7,9 @@ export const dynamic = "force-dynamic";
 
 /** Add a source the content relies on. Body: { title, kind?, url?, author?, published?, claims?, section?, status?, notes? } */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/production/[id]/resources">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   try {
     const body = await req.json();

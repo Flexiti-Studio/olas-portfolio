@@ -15,7 +15,7 @@ const styles = StyleSheet.create({
   link: { color: BLUE, textDecoration: 'underline' },
   // Section
   sectionDividerTop: { borderTopWidth: 2, borderTopColor: DARK_BLUE, marginBottom: 1 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', textAlign: 'center', color: BLUE, textTransform: 'uppercase', letterSpacing: 2, paddingVertical: 2 },
+  sectionTitle: { fontSize: 11, fontWeight: 'bold', textAlign: 'center', color: BLUE, textTransform: 'uppercase', paddingVertical: 2 }, // No letterSpacing: parsers read it as "E D U C A T I O N"
   sectionDividerBottom: { borderBottomWidth: 2, borderBottomColor: DARK_BLUE, marginTop: 1, marginBottom: 6 },
   // Experience
   expHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 1 },
@@ -60,27 +60,32 @@ export default function AtsCvPdfTemplate({ data }: { data: any }) {
   const p = data.personal_info || {};
 
   return (
-    <Document>
+    <Document title={`${p.name || "CV"} - ${p.title || "CV"}`} author={p.name}>
       <Page size="A4" style={styles.page}>
 
         {/* ── HEADER ── */}
         <View style={styles.header}>
-          <Text style={styles.name}>{p.name || "James Gao"}</Text>
-          <Text style={styles.title}>{p.title || "Salesforce Engineer | Cloud Solutions Specialist"}</Text>
+          <Text style={styles.name}>{p.name}</Text>
+          <Text style={styles.title}>{p.title}</Text>
           <View style={styles.contactRow}>
-            <Text>{p.email || "Jamesgao.success.pro@proton.me"}</Text>
-            <Text>{p.phone || "+1 (339) 399-0519"}</Text>
-            <Text>{p.location || "San Francisco, CA"}</Text>
+            <Text>{p.email}</Text>
+            <Text>{p.phone}</Text>
+            <Text>{p.location}</Text>
           </View>
           <View style={styles.linkRow}>
-            <Link src={p.linkedin || "https://www.linkedin.com/in/jamessmgao/"} style={styles.link}>
-              {p.linkedin || "https://www.linkedin.com/in/jamessmgao/"}
-            </Link>
-            <Text> | </Text>
-            <Link src={p.github || "https://github.com/svendev888"} style={styles.link}>
-              {p.github || "https://github.com/svendev888"}
-            </Link>
+            {[p.linkedin, p.github].filter(Boolean).map((url: string, i: number) => (
+              <React.Fragment key={url}>
+                {i > 0 && <Text> | </Text>}
+                <Link src={url} style={styles.link}>{url}</Link>
+              </React.Fragment>
+            ))}
           </View>
+          {p.portfolio && (
+            <View style={styles.linkRow}>
+              <Text>Portfolio:</Text>
+              <Link src={p.portfolio} style={styles.link}>{p.portfolio}</Link>
+            </View>
+          )}
         </View>
 
         {/* ── PROFESSIONAL SUMMARY ── */}

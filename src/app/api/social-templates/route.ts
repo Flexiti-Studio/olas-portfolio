@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,9 @@ const DEFAULT_TEMPLATES = [
 ];
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     let templates = await prisma.socialTemplate.findMany({
       orderBy: { createdAt: "desc" }
@@ -75,6 +79,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { platform, name, description, body: templateBody, placeholders, imagePromptTemplate } = body;

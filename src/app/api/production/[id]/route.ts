@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { isStatusId, slugify } from "@/lib/production/paths";
 import { deleteR2Objects } from "@/lib/production/server";
@@ -9,6 +10,9 @@ type Ctx = RouteContext<"/api/production/[id]">;
 
 /** A content with its campaign, every stage version, its assets and its resources. */
 export async function GET(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   const content = await withPrismaRetry(() =>
     prisma.videoProduction.findUnique({
@@ -27,6 +31,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 
 /** Body: any of { title, description, slug, status } */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   try {
     const body = await req.json();
@@ -57,6 +64,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
 /** Delete the content, its versions, assets, resources and uploaded files. */
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   const assets = await prisma.productionAsset.findMany({ where: { productionId: id }, select: { r2Key: true } });
   await prisma.videoProduction.delete({ where: { id } }).catch(() => null);

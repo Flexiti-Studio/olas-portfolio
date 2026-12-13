@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import openai from "@/lib/openai";
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { platform, name, description, body, samplePost, imagePromptTemplate, voicePromptTemplate, videoPromptTemplate } = await req.json();
 

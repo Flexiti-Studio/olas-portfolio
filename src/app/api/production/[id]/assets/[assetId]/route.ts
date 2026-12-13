@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { isAssetKind, normalizeAssetPath } from "@/lib/production/paths";
 import { deleteUnreferenced, isProductionKey } from "@/lib/production/server";
@@ -12,6 +13,9 @@ type Ctx = RouteContext<"/api/production/[id]/assets/[assetId]">;
  * (fills a slot or replaces the current file; the old R2 object is removed).
  */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, assetId } = await ctx.params;
   try {
     const body = await req.json();
@@ -62,6 +66,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, assetId } = await ctx.params;
   const asset = await prisma.productionAsset.findFirst({ where: { id: assetId, productionId: id } });
   if (!asset) return NextResponse.json({ error: "Not found" }, { status: 404 });

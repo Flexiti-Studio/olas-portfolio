@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { supabase } from "@/lib/supabase";
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
     

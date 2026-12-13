@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdminOrInternal } from "@/lib/internalRequest";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -10,6 +11,9 @@ const incomeSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const result = incomeSchema.safeParse(body);
@@ -79,6 +83,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

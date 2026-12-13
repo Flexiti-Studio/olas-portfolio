@@ -1,5 +1,26 @@
 # Project State
 
+- Admin API lock (2026-12-13). Every new route under `src/app/api` must start with a guard unless it is listed as open here:
+  - **Admin-only**: everything except the routes below calls `requireAdmin()` first, including `/api/uploads` (GET too, so journal and strategy images show only when signed in; responses are `Cache-Control: private`), `/api/trading/library/images` and `/api/dev/*`.
+  - **Open on purpose**: `/api/demo`, `GET /api/widget/update` (but `?history=true` is admin-only), `/api/focus/*` (desktop widget; the server does not check its `X-Widget-Key`), Telegram webhooks. Cron and MT5 routes check their own secrets.
+  - **Server calling its own routes** (Telegram bot and digest email to `/api/budgeting/*`): use `internalFetch`, and guard with `requireAdminOrInternal(req)` (`src/lib/internalRequest.ts`, signed with `ADMIN_SESSION_SECRET`, valid 60 s).
+  - **Browser**: `AdminSessionPrompt` (admin and task layouts, `SidebarLayout`) wraps `fetch`: a 401 from `requireAdmin` opens the passcode prompt, then the request is sent again. Pages need no 401 code. XHR uploads are not covered. `AdminGuard` now logs in through the server.
+  - **CORS**: `next.config.ts` sends `Access-Control-Allow-Origin: *` only on `/api/focus/*` and `/api/widget/update`.
+  - **Runtime**: guarded routes must run on Node.js, never `runtime = "edge"`: `adminSession.ts` needs `node:crypto`.
+  - **Known gaps**: Telegram webhooks do not verify the sender; trading and journal pages and their server actions have no login.
+
+- Speed Apply portfolio switch (2026-12-13, `src/lib/career/portfolios.ts`): chooses between ola.flexitistudio.com and olas-portfolio.vercel.app for Quick Copy, CV, cover letter and Ask Bot; saved in localStorage. Default is the Vercel site because flexitistudio.com had no DNS records on that date. CV contact details come from `CONTACT` in `baseProfile.ts`, not from the AI. `AtsCvPdfTemplate` section titles must not use `letterSpacing`: PDF parsers read them as separate letters.
+
+- Application Tracker and shared delete pop-up, 2026-12-13:
+  - Default view is `ApplicationGrid` (cards under date sections, 12 per page); kanban and calendar remain behind the view buttons.
+  - `ConfirmDeleteDialog` (portal on `<body>`, spinner, success/error toast) backs the application, gig, campaign and training-note deletes.
+- Ask Bot (Speed Apply) and Training (`/admin/training`), 2026-12-13:
+  - **Admin session**: passcode is checked on the server (`POST/DELETE /api/admin/session`, `src/lib/adminSession.ts`), which sets a signed, HTTP-only `admin_session` cookie. Needs `ADMIN_PASSCODE` and `ADMIN_SESSION_SECRET` in every environment, or `/admin` and `/task` logins fail. Protect a route with `const denied = await requireAdmin(); if (denied) return denied;`; `AdminUnlock.tsx` is the inline prompt for a 401. See "Admin API lock" below for which routes use it.
+  - **Facts**: `BASE_PROFILE` (`src/lib/career/baseProfile.ts`) is shared by `/api/speed/generate` and Ask Bot. `verifiedCareer.ts` passes on only items marked `have` and completed timeline steps; learning items and Planned careers are labelled as plans, never experience.
+  - **Training**: one `settings` row per note (`ask_bot_training:<uuid>`, `src/lib/askBot/training.ts`). Empty answer = question Ask Bot raised itself (`missingFact` in its reply). Answered notes outrank every other source. `trainingForCv()` also feeds them to Speed Apply `speed/generate` and CV Tailor `cv/generate`.
+  - **Speed Apply CV honesty**: `speed/generate` uses `gpt-5.4`; `gpt-4o` sometimes listed skills found only in the job description. The "TRUTH COMES FIRST" block overrides the ATS rules.
+  - **Writing**: style rules in the Ask Bot route plus `toPlainText` (strips markdown and em dashes). Uses `gpt-5.4`, because gpt-4o models kept using stock AI phrasing.
+
 - Landing hero redesign (`src/components/sections/Hero.tsx`, `src/app/page.tsx`, 2026-12-11): reference-style layout in the blue accent: three pill CTAs (View Projects, Hire Me, Book a Consultation), intro left / centred portrait with small spaced surname over a huge gradient "Ola" / description right, tech-stack wordmark row, then a headline block with the second description paragraph and tags; faint grid + blue glow background. Background video no longer used in the hero. Portrait: `page.tsx` checks `public/images/3d ola.png` (transparent 3D cut-out, object-contain with a bottom fade) on the server and passes it as `portraitSrc`; if missing, `/images/ola.png` with a radial mask. Light and dark both styled.
 - Theme: every visit opens dark. `layout.tsx` theme script reads `sessionStorage.theme` (and removes the old `localStorage.theme`); Header toggle writes `sessionStorage`, so a light choice lasts only for that tab session. Theme = `.dark` class on <html> (`@custom-variant dark` in globals.css).
 
@@ -12,7 +33,8 @@
   - **Uploads**: presigned PUT straight to R2 (verified working from localhost), multipart fallback through `POST /api/production/[id]/upload`. Keys under `production/<contentId>/`.
   - **Zip export** (`GET /api/production/[id]/zip`): current version of each stage only. Writes `videos/<slug>/idea.md, script.md, sources.md (from resources), media.md, voiceover.md, youtube.md, assets.json, production-checklist.md` and the files at their `public/<slug>/…` paths, mirroring The Builder's Library Remotion project. Dependency-free streaming STORE writer with backpressure (`src/lib/production/zipStream.ts`, UTF-8 names, 4 GB cap). Direct-file links are fetched server-side; private/internal hosts refused.
   - **Ready to build**: checklist computed from current versions (script words/empty sections, sources verified, takes vs sections, music, slots to source, licence notes) + versions used + download.
-  - **Known gap**: like the other admin APIs, `/api/production/*` has no server-side auth (passcode is client-only and `/api/*` sends `Access-Control-Allow-Origin: *`).
+  - **Auth**: `/api/production/*` requires the admin session.
+  - **Delete and Read more**: `DeleteCampaignDialog` (campaign cards and campaign settings) confirms a campaign delete; `ReadMore` clamps the campaign and content descriptions to three lines.
 
 - Admin Routine Feature — Monday to Sunday Daily Cadence (`/admin/routine`, `/api/admin/routine`):
   - **Sidebar Navigation**: Added `"Routine"` (`id: "routine"`, `href: "/admin/routine"`, `CalendarClock` icon) to both `src/components/admin/AdminSidebar.tsx` (`ADMIN_SIDEBAR_ITEMS`) and `src/app/admin/page.tsx` (`SIDEBAR_ITEMS`).

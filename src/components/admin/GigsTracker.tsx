@@ -4,6 +4,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import { Plus, MoreVertical, Building, Clock, Target, Calendar as CalendarIcon, ChevronLeft, ChevronRight, LayoutGrid, Search, Filter, X, GraduationCap } from "lucide-react";
 import { formatDistanceToNow, format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, addMonths, subMonths } from "date-fns";
 import ApplicationModal from "./ApplicationModal";
+import DeleteApplicationDialog from "./DeleteApplicationDialog";
 import { motion, AnimatePresence } from "framer-motion";
 import GigWebsitesPopup from "./GigWebsitesPopup";
 import { Globe } from "lucide-react";
@@ -61,21 +62,6 @@ export default function GigsTracker() {
 
   const [menuOpenAppId, setMenuOpenAppId] = useState<string | null>(null);
   const [deleteConfirmAppId, setDeleteConfirmAppId] = useState<string | null>(null);
-
-  const handleDelete = async (appId: string) => {
-    try {
-      const res = await fetch(`/api/applications/${appId}`, { method: 'DELETE' });
-      if (res.ok) {
-        setApplications(apps => apps.filter(a => a.id !== appId));
-        setDeleteConfirmAppId(null);
-      } else {
-        alert('Failed to delete application.');
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Error deleting application.');
-    }
-  };
 
   const [view, setView] = useState<'calendar' | 'kanban'>('kanban');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -232,6 +218,8 @@ export default function GigsTracker() {
       setIsCreating(false);
     }
   };
+
+  const appToDelete = applications.find(a => a.id === deleteConfirmAppId);
 
   const getAppsByStage = (stage: Stage) => filteredApps.filter(a => a.stage === stage);
 
@@ -820,42 +808,13 @@ export default function GigsTracker() {
         )}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
-      <AnimatePresence>
-        {deleteConfirmAppId && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative"
-            >
-              <h3 className="text-xl font-bold mb-2">Delete Application</h3>
-              <p className="text-sm text-zinc-400 mb-6">Are you sure you want to delete this application? This action cannot be undone.</p>
-              
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setDeleteConfirmAppId(null)}
-                  className="flex-1 bg-zinc-950 border border-zinc-800 text-white p-2.5 rounded-xl text-sm font-semibold hover:bg-zinc-800 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => handleDelete(deleteConfirmAppId)}
-                  className="flex-1 bg-red-600 text-white p-2.5 rounded-xl text-sm font-semibold hover:bg-red-500 transition-colors"
-                >
-                  Delete
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {appToDelete && (
+        <DeleteApplicationDialog
+          application={appToDelete}
+          onClose={() => setDeleteConfirmAppId(null)}
+          onDeleted={(id) => setApplications(apps => apps.filter(a => a.id !== id))}
+        />
+      )}
 
       {/* Application Detail Slide-over Modal */}
       {selectedAppId && (

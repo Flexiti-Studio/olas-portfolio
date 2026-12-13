@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdminOrInternal } from "@/lib/internalRequest";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -11,6 +12,9 @@ const transactionSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const result = transactionSchema.safeParse(body);

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { deleteR2Objects } from "@/lib/production/server";
 
@@ -7,6 +8,9 @@ export const dynamic = "force-dynamic";
 type Ctx = RouteContext<"/api/production/campaigns/[campaignId]">;
 
 export async function GET(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { campaignId } = await ctx.params;
   const campaign = await withPrismaRetry(() =>
     prisma.productionCampaign.findUnique({
@@ -34,6 +38,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 
 /** Body: any of { name, description, sectionTemplate: string[], wordsPerMinute } */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { campaignId } = await ctx.params;
   try {
     const body = await req.json();
@@ -54,12 +61,22 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
 /** Delete the campaign, every content in it and all their uploaded files. */
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { campaignId } = await ctx.params;
-  const assets = await prisma.productionAsset.findMany({
-    where: { production: { campaignId } },
-    select: { r2Key: true },
-  });
-  await prisma.productionCampaign.delete({ where: { id: campaignId } }).catch(() => null);
+  let assets: { r2Key: string | null }[];
+  try {
+    assets = await prisma.productionAsset.findMany({
+      where: { production: { campaignId } },
+      select: { r2Key: true },
+    });
+    // The files go only after this succeeds, so a failed delete never leaves a campaign without its files.
+    await prisma.productionCampaign.delete({ where: { id: campaignId } });
+  } catch (err) {
+    console.error("[production] delete campaign failed", err);
+    return NextResponse.json({ error: "Failed to delete campaign" }, { status: 500 });
+  }
   await deleteR2Objects(Array.from(new Set(assets.map((a) => a.r2Key))));
   return NextResponse.json({ success: true });
 }

@@ -9,6 +9,8 @@ import { PRODUCTION_STATUSES, errMessage, slugify } from "@/lib/production/paths
 import { api, type Campaign, type ContentSummary } from "@/lib/production/client";
 import { groupByDateNumbered } from "@/lib/production/dateGroups";
 import { DateSectionHeader, NumberBadge } from "./DateSection";
+import DeleteCampaignDialog from "./DeleteCampaignDialog";
+import ReadMore from "./ReadMore";
 
 type CampaignWithContents = Campaign & { contents: ContentSummary[] };
 
@@ -71,7 +73,7 @@ export default function CampaignView({ campaignId }: { campaignId: string }) {
             <ArrowLeft className="w-3 h-3" /> All campaigns
           </Link>
           <h1 className="text-2xl font-bold tracking-tight mt-1">{c.name}</h1>
-          {c.description && <p className="text-sm text-zinc-400 mt-1 max-w-2xl">{c.description}</p>}
+          {c.description && <ReadMore text={c.description} className="text-sm text-zinc-400 mt-1 max-w-2xl" />}
         </div>
         <button
           onClick={() => setShowSettings((v) => !v)}
@@ -185,6 +187,7 @@ function CampaignSettings({ campaign, onSaved }: { campaign: CampaignWithContent
   const [wpm, setWpm] = useState(campaign.wordsPerMinute);
   const [newSection, setNewSection] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const move = (i: number, d: -1 | 1) =>
     setSections((s) => {
@@ -207,12 +210,6 @@ function CampaignSettings({ campaign, onSaved }: { campaign: CampaignWithContent
     } finally {
       setSaving(false);
     }
-  };
-
-  const remove = async () => {
-    if (!confirm(`Delete "${campaign.name}", its ${campaign.contents.length} contents and all their uploaded files? This cannot be undone.`)) return;
-    await api(`/api/production/campaigns/${campaign.id}`, { method: "DELETE" });
-    router.push("/admin/production");
   };
 
   return (
@@ -270,7 +267,7 @@ function CampaignSettings({ campaign, onSaved }: { campaign: CampaignWithContent
           />
         </div>
         <div className="flex justify-between pt-2">
-          <button onClick={remove} className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-red-400 cursor-pointer">
+          <button onClick={() => setConfirmingDelete(true)} className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-red-400 cursor-pointer">
             <Trash2 className="w-3.5 h-3.5" /> Delete campaign
           </button>
           <button
@@ -282,6 +279,14 @@ function CampaignSettings({ campaign, onSaved }: { campaign: CampaignWithContent
           </button>
         </div>
       </div>
+      {confirmingDelete && (
+        <DeleteCampaignDialog
+          campaign={campaign}
+          contentCount={campaign.contents.length}
+          onClose={() => setConfirmingDelete(false)}
+          onDeleted={() => router.push("/admin/production")}
+        />
+      )}
     </section>
   );
 }

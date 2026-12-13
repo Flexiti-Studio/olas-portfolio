@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 
 export async function GET(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     const course = await prisma.course.findUnique({
@@ -48,6 +52,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ courseI
 }
 
 export async function PUT(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     const body = await req.json();
@@ -84,6 +91,9 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ courseI
 }
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     const body = await req.json();
@@ -122,6 +132,9 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ cours
 }
 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { courseId } = await context.params;
     await prisma.course.delete({ where: { id: courseId } });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { PrismaClient } from '@prisma/client';
 import OpenAI from 'openai';
 
@@ -7,6 +8,9 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { sourceText, topic, questionCount = 5, mode = 'direct_import' } = await req.json();
 

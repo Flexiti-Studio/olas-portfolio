@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { FileText, Send, DollarSign, Menu, X } from "lucide-react";
 import TaskApplier from "@/components/task/TaskApplier";
 import PaymentTracker from "@/components/task/PaymentTracker";
+import { loginAdmin } from "@/lib/adminLogin";
 
 export default function TaskDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -37,13 +38,14 @@ export default function TaskDashboard() {
   }, [isAuthenticated]);
 
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code === "0806") {
+    const loginError = await loginAdmin(code);
+    if (!loginError) {
       setIsAuthenticated(true);
       setError("");
     } else {
-      setError("Incorrect code. Please try again.");
+      setError(loginError);
       setCode("");
     }
   };

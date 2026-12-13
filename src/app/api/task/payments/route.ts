@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { supabase } from "@/lib/supabase";
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     // Get cost per link, global target, and session target
     let { data: setting, error: settingError } = await supabase
@@ -114,6 +118,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { costPerLink, weeklyTarget, sessionTarget, weekStart, specificTarget } = await req.json();
 

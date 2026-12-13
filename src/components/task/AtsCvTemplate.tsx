@@ -13,15 +13,15 @@ export default function AtsCvTemplate({ data }: { data: any }) {
       {/* ── HEADER ── */}
       <div className="text-center mb-3">
         <h1 className="text-[28px] font-bold text-black mb-0.5 tracking-wide">
-          {p.name || "James Gao"}
+          {p.name}
         </h1>
         <div className="text-[13px] font-bold italic text-black mb-1">
-          {p.title || "Salesforce Engineer | Cloud Solutions Specialist"}
+          {p.title}
         </div>
         <div className="flex items-center justify-center gap-4 text-[11.5px] text-black mb-1 flex-wrap">
-          <span>✉ {p.email || "Jamesgao.success.pro@proton.me"}</span>
-          <span>📞 {p.phone || "+1 (339) 399-0519"}</span>
-          <span>📍 {p.location || "San Francisco, CA"}</span>
+          <span>✉ {p.email}</span>
+          <span>📞 {p.phone}</span>
+          <span>📍 {p.location}</span>
         </div>
         <div className="flex items-center justify-center gap-2 text-[11.5px] flex-wrap">
           {p.linkedin && (
@@ -32,6 +32,11 @@ export default function AtsCvTemplate({ data }: { data: any }) {
             <a href={p.github} className="text-blue-700 underline">{p.github}</a>
           )}
         </div>
+        {p.portfolio && (
+          <div className="text-[11.5px]">
+            Portfolio: <a href={p.portfolio} className="text-blue-700 underline">{p.portfolio}</a>
+          </div>
+        )}
       </div>
 
       {/* ── PROFESSIONAL SUMMARY ── */}

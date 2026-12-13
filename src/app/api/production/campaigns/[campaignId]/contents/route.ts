@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { newSectionId, slugify } from "@/lib/production/paths";
 
@@ -10,6 +11,9 @@ export const dynamic = "force-dynamic";
  * campaign's template.
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/production/campaigns/[campaignId]/contents">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { campaignId } = await ctx.params;
   try {
     const body = await req.json();

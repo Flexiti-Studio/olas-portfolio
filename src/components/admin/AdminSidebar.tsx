@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
+import { logoutAdmin } from "@/lib/adminLogin";
 import {
   LayoutDashboard,
   HelpCircle,
@@ -29,6 +30,7 @@ import {
   GitBranch,
   CalendarClock,
   Clapperboard,
+  GraduationCap,
 } from "lucide-react";
 
 export interface SidebarItem {
@@ -44,6 +46,7 @@ export const ADMIN_SIDEBAR_ITEMS: SidebarItem[] = [
   { id: "quizzes", label: "Quizzes", icon: HelpCircle, desc: "AI Question-to-Quiz Generator & Grading" },
   { id: "widget-updates", label: "Widget Updates", icon: Download, desc: "Desktop auto-updater" },
   { id: "speed-dashboard", label: "Speed Apply", icon: Zap, desc: "Personal Auto Applier" },
+  { id: "training", label: "Training", icon: GraduationCap, desc: "Teach Ask Bot about you", href: "/admin/training" },
   { id: "career", label: "Career", icon: Compass, desc: "Career goals & profile" },
   { id: "job-tracker", label: "Application Tracker", icon: Briefcase, desc: "Kanban pipeline" },
   { id: "gigs-tracker", label: "Gigs Tracker", icon: Briefcase, desc: "Freelance & gigs pipeline" },
@@ -104,6 +107,7 @@ export default function AdminSidebar({
   };
 
   const handleLogoutClick = () => {
+    logoutAdmin();
     if (typeof window !== "undefined") {
       localStorage.removeItem("admin_authenticated");
       sessionStorage.removeItem("admin_authenticated");

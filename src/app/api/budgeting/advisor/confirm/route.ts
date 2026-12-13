@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { internalFetch, requireAdminOrInternal } from "@/lib/internalRequest";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -12,6 +13,9 @@ const confirmSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const result = confirmSchema.safeParse(body);
@@ -54,7 +58,7 @@ export async function POST(req: Request) {
     const host = req.headers.get("host");
     const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
     
-    const res = await fetch(`${protocol}://${host}/api/budgeting/strategy/period`, {
+    const res = await internalFetch(`${protocol}://${host}/api/budgeting/strategy/period`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

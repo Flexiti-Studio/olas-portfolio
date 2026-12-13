@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,9 @@ export async function GET(req: NextRequest) {
     const history = url.searchParams.get("history") === "true";
 
     if (history) {
+      const denied = await requireAdmin();
+      if (denied) return denied;
+
       const releases = await getReleasesFromDb();
       if (releases && releases.length > 0) {
         return NextResponse.json({ success: true, releases });
@@ -136,6 +140,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { version, notes, downloadUrl, signature, isActive } = body;
@@ -216,6 +223,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { version, id } = body;

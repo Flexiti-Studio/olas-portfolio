@@ -6,6 +6,10 @@ import { Sparkles, CheckCircle2, Upload, Loader2, Send, ExternalLink, Image as I
 import { toast as sonnerToast } from "sonner";
 import AtsCvTemplate from "./AtsCvTemplate";
 import CoverLetterPreview from "./CoverLetterPreview";
+import AskBotSection from "./AskBotSection";
+import { DEFAULT_PORTFOLIO, PORTFOLIOS, isPortfolioKey, swapPortfolioUrl, type PortfolioKey } from "@/lib/career/portfolios";
+
+const PORTFOLIO_STORAGE_KEY = "speed_apply_portfolio";
 
 export default function SpeedApplier() {
   const [jobDescription, setJobDescription] = useState("");
@@ -20,6 +24,8 @@ export default function SpeedApplier() {
     setPopupNotice({ title, message, type });
   };
 
+  const [portfolio, setPortfolio] = useState<PortfolioKey>(DEFAULT_PORTFOLIO);
+
   const quickCopyData = {
     firstName: "Ola",
     lastName: "Olasunkanmi",
@@ -32,7 +38,7 @@ export default function SpeedApplier() {
     experience: "3",
     linkedin: "https://www.linkedin.com/in/ola-olasunkanmi/",
     github: "https://github.com/nicxd531",
-    portfolio: "https://ola.flexitistudio.com",
+    portfolio: PORTFOLIOS[portfolio].url,
     pass: "Default123!@#$",
   };
 
@@ -67,7 +73,24 @@ export default function SpeedApplier() {
   // Fetch all apps on mount to prevent double applying
   useEffect(() => {
     fetchAllApps();
+    const saved = localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+    if (isPortfolioKey(saved)) setPortfolio(saved);
   }, []);
+
+  // Also updates documents that are already on screen, so the PDFs match the switch.
+  const choosePortfolio = (key: PortfolioKey) => {
+    const { url } = PORTFOLIOS[key];
+    setPortfolio(key);
+    localStorage.setItem(PORTFOLIO_STORAGE_KEY, key);
+    setGeneratedCoverLetter((current) => swapPortfolioUrl(current, url));
+    setGeneratedCv((current: unknown) =>
+      current ? JSON.parse(swapPortfolioUrl(JSON.stringify(current), url)) : current
+    );
+    // Uploaded PDFs carry the old link, so they have to be made again.
+    setHasDownloaded(false);
+    setUploadedCvUrl(null);
+    setUploadedClUrl(null);
+  };
 
   const fetchAllApps = async () => {
     try {
@@ -109,8 +132,8 @@ export default function SpeedApplier() {
       if (res.ok) {
         const json = await res.json();
         const career = json.career;
-        const skills: any[] = Array.isArray(career?.skills) 
-          ? career.skills 
+        const skills: any[] = Array.isArray(career?.skills)
+          ? career.skills
           : (career?.skills ? JSON.parse(career.skills) : []);
         setCareerSkills(skills);
       }
@@ -130,7 +153,7 @@ export default function SpeedApplier() {
       const res = await fetch("/api/speed/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobDescription, prompt })
+        body: JSON.stringify({ jobDescription, prompt, portfolio })
       });
       const data = await res.json();
       if (res.ok) {
@@ -196,8 +219,8 @@ export default function SpeedApplier() {
         setCareersList(careers);
 
         // Find Software career (or matching software / dev keywords)
-        const softCareer = careers.find((c: any) => 
-          c.title?.toLowerCase().includes('software') || 
+        const softCareer = careers.find((c: any) =>
+          c.title?.toLowerCase().includes('software') ||
           c.category?.toLowerCase().includes('software') ||
           c.title?.toLowerCase().includes('developer') ||
           c.title?.toLowerCase().includes('engineer')
@@ -455,6 +478,32 @@ export default function SpeedApplier() {
           <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 flex-none flex flex-col">
             <h3 className="text-lg font-semibold mb-4">Job Details & Configuration</h3>
 
+            <fieldset className="mb-4">
+              <legend className="text-sm text-zinc-400 mb-2">Portfolio link to use everywhere</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(Object.keys(PORTFOLIOS) as PortfolioKey[]).map((key) => (
+                  <label
+                    key={key}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-400 ${portfolio === key
+                      ? "bg-indigo-600/20 border-indigo-500 text-white"
+                      : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white"
+                      }`}
+                  >
+                    <input
+                      type="radio"
+                      name="portfolio"
+                      className="sr-only"
+                      checked={portfolio === key}
+                      disabled={isGenerating || isAccepting}
+                      onChange={() => choosePortfolio(key)}
+                    />
+                    <span className="block text-sm font-medium">{PORTFOLIOS[key].label}</span>
+                    <span className="block text-xs text-zinc-500 truncate">{PORTFOLIOS[key].url.replace("https://", "")}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="flex-1 flex flex-col gap-4">
               <div className="flex-1 flex flex-col">
                 <label className="text-sm text-zinc-400 mb-2">Job Description</label>
@@ -583,15 +632,14 @@ export default function SpeedApplier() {
                         key={type}
                         type="button"
                         onClick={() => setJobType(type)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                          jobType === type
-                            ? type === 'remote'
-                              ? 'bg-blue-600 border-blue-500 text-white font-bold shadow-md shadow-blue-950/40'
-                              : type === 'hybrid'
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${jobType === type
+                          ? type === 'remote'
+                            ? 'bg-blue-600 border-blue-500 text-white font-bold shadow-md shadow-blue-950/40'
+                            : type === 'hybrid'
                               ? 'bg-purple-600 border-purple-500 text-white font-bold shadow-md shadow-purple-950/40'
                               : 'bg-amber-600 border-amber-500 text-white font-bold shadow-md shadow-amber-950/40'
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                        }`}
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                          }`}
                       >
                         {type === 'remote' ? '🌐 Remote' : type === 'hybrid' ? '⚡ Hybrid' : '🏢 Onsite'}
                       </button>
@@ -605,22 +653,20 @@ export default function SpeedApplier() {
                     <button
                       type="button"
                       onClick={() => setTrackerTarget('job')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                        trackerTarget === 'job'
-                          ? 'bg-blue-600 border-blue-500 text-white font-bold shadow-md shadow-blue-950/40'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                      }`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${trackerTarget === 'job'
+                        ? 'bg-blue-600 border-blue-500 text-white font-bold shadow-md shadow-blue-950/40'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                        }`}
                     >
                       👔 Jobs
                     </button>
                     <button
                       type="button"
                       onClick={() => setTrackerTarget('gig')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                        trackerTarget === 'gig'
-                          ? 'bg-emerald-600 border-emerald-500 text-white font-bold shadow-md shadow-emerald-950/40'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                      }`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${trackerTarget === 'gig'
+                        ? 'bg-emerald-600 border-emerald-500 text-white font-bold shadow-md shadow-emerald-950/40'
+                        : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                        }`}
                     >
                       🚀 Gigs
                     </button>
@@ -630,7 +676,7 @@ export default function SpeedApplier() {
                 {isAlreadyApplied && (
                   <div className="mb-1 text-red-500 text-sm font-medium text-center bg-red-500/10 py-3 px-4 rounded-lg border border-red-500/20 flex flex-col gap-2">
                     <span>You have already applied to <strong>{companyName}</strong>. Application blocked.</span>
-                    <button 
+                    <button
                       onClick={() => {
                         setTempCompanyName(companyName);
                         setShowRenameModal(true);
@@ -674,6 +720,9 @@ export default function SpeedApplier() {
 
 
       </div>
+
+      <AskBotSection jobDescription={jobDescription} generatedCv={generatedCv} portfolio={portfolio} />
+
       <AnimatePresence>
         {showRenameModal && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
@@ -690,9 +739,9 @@ export default function SpeedApplier() {
               <p className="text-xs text-zinc-400 mb-5 leading-relaxed">
                 You have already applied to this company. Enter a slightly different name (e.g., add the department or role) to bypass the block.
               </p>
-              
-              <input 
-                type="text" 
+
+              <input
+                type="text"
                 value={tempCompanyName}
                 onChange={(e) => setTempCompanyName(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 mb-6"
@@ -701,13 +750,13 @@ export default function SpeedApplier() {
               />
 
               <div className="flex justify-end gap-3">
-                <button 
+                <button
                   onClick={() => setShowRenameModal(false)}
                   className="px-4 py-2 text-zinc-400 hover:text-white text-sm font-semibold transition-colors"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   onClick={() => {
                     if (tempCompanyName.trim()) {
                       setCompanyName(tempCompanyName.trim());
@@ -779,15 +828,14 @@ export default function SpeedApplier() {
                         key={type}
                         type="button"
                         onClick={() => setJobType(type)}
-                        className={`flex-1 py-1 rounded-lg text-xs font-medium transition-all border text-center ${
-                          jobType === type
-                            ? type === 'remote'
-                              ? 'bg-blue-600 border-blue-500 text-white font-bold'
-                              : type === 'hybrid'
+                        className={`flex-1 py-1 rounded-lg text-xs font-medium transition-all border text-center ${jobType === type
+                          ? type === 'remote'
+                            ? 'bg-blue-600 border-blue-500 text-white font-bold'
+                            : type === 'hybrid'
                               ? 'bg-purple-600 border-purple-500 text-white font-bold'
                               : 'bg-amber-600 border-amber-500 text-white font-bold'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
-                        }`}
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
+                          }`}
                       >
                         {type === 'remote' ? '🌐 Remote' : type === 'hybrid' ? '⚡ Hybrid' : '🏢 Onsite'}
                       </button>
@@ -801,11 +849,10 @@ export default function SpeedApplier() {
                 <button
                   type="button"
                   onClick={() => setModalTab('skills')}
-                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                    modalTab === 'skills'
-                      ? 'bg-indigo-600 text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
-                  }`}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${modalTab === 'skills'
+                    ? 'bg-indigo-600 text-white shadow-md'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
                 >
                   <Sparkles size={14} />
                   <span>Skills & Profile Sync</span>
@@ -813,11 +860,10 @@ export default function SpeedApplier() {
                 <button
                   type="button"
                   onClick={() => setModalTab('cv_pdf')}
-                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                    modalTab === 'cv_pdf'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
-                  }`}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${modalTab === 'cv_pdf'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
                 >
                   <FileText size={14} />
                   <span>📄 Live CV PDF</span>
@@ -825,11 +871,10 @@ export default function SpeedApplier() {
                 <button
                   type="button"
                   onClick={() => setModalTab('cl_pdf')}
-                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                    modalTab === 'cl_pdf'
-                      ? 'bg-purple-600 text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
-                  }`}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${modalTab === 'cl_pdf'
+                    ? 'bg-purple-600 text-white shadow-md'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
                 >
                   <FileText size={14} />
                   <span>✉️ Live Cover Letter PDF</span>
@@ -964,11 +1009,10 @@ export default function SpeedApplier() {
                           .map(skill => (
                             <label
                               key={skill}
-                              className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                                selectedSkills[skill]
-                                  ? "bg-amber-950/20 border-amber-800/60 text-amber-200"
-                                  : "bg-zinc-900/40 border-zinc-800 text-zinc-400"
-                              }`}
+                              className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${selectedSkills[skill]
+                                ? "bg-amber-950/20 border-amber-800/60 text-amber-200"
+                                : "bg-zinc-900/40 border-zinc-800 text-zinc-400"
+                                }`}
                             >
                               <input
                                 type="checkbox"
@@ -1111,15 +1155,14 @@ export default function SpeedApplier() {
               </div>
               <button
                 onClick={() => setPopupNotice(null)}
-                className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all ${
-                  popupNotice.type === "success"
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/30"
-                    : popupNotice.type === "error"
+                className={`w-full py-2.5 rounded-xl font-semibold text-xs transition-all ${popupNotice.type === "success"
+                  ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/30"
+                  : popupNotice.type === "error"
                     ? "bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-950/30"
                     : popupNotice.type === "warning"
-                    ? "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/30"
-                    : "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"
-                }`}
+                      ? "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/30"
+                      : "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/30"
+                  }`}
               >
                 Dismiss
               </button>

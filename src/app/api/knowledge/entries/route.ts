@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 import { Pinecone } from "@pinecone-database/pinecone";
@@ -6,6 +7,9 @@ import { Pinecone } from "@pinecone-database/pinecone";
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const url = new URL(req.url);
     const type = url.searchParams.get("type");
@@ -32,6 +36,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { content, type = "KNOWLEDGE", tags = [], projectId, isFavourite = false } = body;

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 
 export async function PUT(req: Request, { params }: { params: any }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { templateId } = await params;
     

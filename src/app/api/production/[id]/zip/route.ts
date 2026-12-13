@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from "@/lib/prisma";
 import { r2Client, getBucketName, GetObjectCommand } from "@/lib/r2";
 import { ZipWriter } from "@/lib/production/zipStream";
@@ -38,6 +39,9 @@ const text = (v: unknown) => (typeof v === "string" ? v : "");
  * Unzip it in the project root and the files land where the skills expect them.
  */
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/production/[id]/zip">) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id } = await ctx.params;
   const production = await prisma.videoProduction.findUnique({
     where: { id },

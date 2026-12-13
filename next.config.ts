@@ -10,11 +10,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Allow CORS for the Widget
-        source: "/api/:path*",
+        // CORS only for the routes the desktop widget calls. Admin routes must not be listed here.
+        source: "/api/:route(focus/.*|widget/update)",
         headers: [
-          { key: "Access-Control-Allow-Credentials", value: "true" },
-          { key: "Access-Control-Allow-Origin", value: "*" }, // Note: Adjust to specific domains in prod if preferred
+          { key: "Access-Control-Allow-Origin", value: "*" },
           { key: "Access-Control-Allow-Methods", value: "GET,OPTIONS,PATCH,DELETE,POST,PUT" },
           { key: "Access-Control-Allow-Headers", value: "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, X-Widget-Key" },
         ]

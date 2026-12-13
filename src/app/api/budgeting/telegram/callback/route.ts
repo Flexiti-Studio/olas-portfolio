@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { internalFetch } from "@/lib/internalRequest";
 import { prisma } from "@/lib/prisma";
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BUDGET_BOT_TOKEN;
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
       // Hit transaction API internally
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-      const txRes = await fetch(`${protocol}://${host}/api/budgeting/transaction`, {
+      const txRes = await internalFetch(`${protocol}://${host}/api/budgeting/transaction`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
       
-      const res = await fetch(`${protocol}://${host}/api/budgeting/advisor/confirm`, {
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/advisor/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ proposedChanges: proposal.proposedChanges || [] })

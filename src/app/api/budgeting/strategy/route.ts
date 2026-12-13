@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAdminOrInternal } from "@/lib/internalRequest";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,9 @@ function formatDateLabel(date: Date) {
 }
 
 export async function GET(req: Request) {
+  const denied = await requireAdminOrInternal(req);
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     let periodId = searchParams.get("periodId");

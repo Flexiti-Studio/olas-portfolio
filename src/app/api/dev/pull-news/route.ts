@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import { PrismaClient } from '@prisma/client';
 import { fetchRssNews } from '@/lib/news/fetchRssNews';
 import { classifyHeadline } from '@/lib/news/classifyHeadline';
@@ -12,6 +13,9 @@ export const dynamic = 'force-dynamic';
 const prisma = new PrismaClient();
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   if (process.env.NODE_ENV === 'production') {
     return NextResponse.json({ error: 'Not Found' }, { status: 404 });
   }

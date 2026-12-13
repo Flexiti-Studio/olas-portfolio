@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import OpenAI from 'openai';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -10,6 +11,9 @@ const DEPTH_CONFIG: Record<string, { modules: number; lessonsPerModule: number; 
 };
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { text, title, focusAreas, depth, applicationId, applicationRole, applicationCompany, courseType, learningLevel } = await req.json();
   if (!text?.trim()) return NextResponse.json({ error: 'No content provided' }, { status: 400 });
 

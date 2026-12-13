@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { internalFetch } from "@/lib/internalRequest";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
 
@@ -209,7 +210,7 @@ export async function POST(req: Request) {
             const txData = pending.value as any;
             const host = req.headers.get("host");
             const protocol = req.headers.get("x-forwarded-proto") || (process.env.NODE_ENV === "development" ? "http" : "https");
-            const txRes = await fetch(`${protocol}://${host}/api/budgeting/transaction`, {
+            const txRes = await internalFetch(`${protocol}://${host}/api/budgeting/transaction`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -298,7 +299,7 @@ export async function POST(req: Request) {
           }
         }
         
-        const res = await fetch(`${protocol}://${host}/api/budgeting/strategy/period`, {
+        const res = await internalFetch(`${protocol}://${host}/api/budgeting/strategy/period`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -378,7 +379,7 @@ export async function POST(req: Request) {
 
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-      const res = await fetch(`${protocol}://${host}/api/budgeting/strategy?periodId=${config.activePeriodId}`);
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/strategy?periodId=${config.activePeriodId}`);
       const json = await res.json();
 
       if (!json.success) {
@@ -452,7 +453,7 @@ Answer the user's question concisely in 1-3 sentences. Do not dump all the data.
       
       await sendMessage(chatId, "Analyzing your recent spending patterns...");
 
-      const res = await fetch(`${protocol}://${host}/api/budgeting/advisor/suggest`, {
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/advisor/suggest`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userMessage: text })
@@ -536,7 +537,7 @@ Message: "${text}"`;
       const host = req.headers.get("host");
       const protocol = req.headers.get("x-forwarded-proto") || (process.env.NODE_ENV === "development" ? "http" : "https");
       
-      const res = await fetch(`${protocol}://${host}/api/budgeting/subcategory`, {
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/subcategory`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ categoryId: matchedCat.id, name: parsed.subcategoryName })
@@ -650,7 +651,7 @@ Message: "${text}"`;
 
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-      const res = await fetch(`${protocol}://${host}/api/budgeting/income?id=${matchedIncome.id}`, { method: "DELETE" });
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/income?id=${matchedIncome.id}`, { method: "DELETE" });
       
       if (res.ok) {
          await sendMessage(chatId, `✅ Successfully deleted '${matchedIncome.incomeCategory.name}' income. Balances and budget goals have been recalculated!`);
@@ -693,7 +694,7 @@ Message: "${text}"`;
 
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
-      const res = await fetch(`${protocol}://${host}/api/budgeting/subcategory?id=${matchedSubcat.id}`, { method: "DELETE" });
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/subcategory?id=${matchedSubcat.id}`, { method: "DELETE" });
       
       if (res.ok) {
          await sendMessage(chatId, `✅ Successfully deleted subcategory '${matchedSubcat.name}'.`);
@@ -727,7 +728,7 @@ Message: "${text}"`;
         // Hit transaction API internally
         const host = req.headers.get("host");
         const protocol = req.headers.get("x-forwarded-proto") || (process.env.NODE_ENV === "development" ? "http" : "https");
-        const txRes = await fetch(`${protocol}://${host}/api/budgeting/transaction`, {
+        const txRes = await internalFetch(`${protocol}://${host}/api/budgeting/transaction`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -792,7 +793,7 @@ Message: "${text}"`;
       const protocol = req.headers.get("x-forwarded-proto") || (process.env.NODE_ENV === "development" ? "http" : "https");
       
       try {
-        const res = await fetch(`${protocol}://${host}/api/budgeting/income`, {
+        const res = await internalFetch(`${protocol}://${host}/api/budgeting/income`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -837,7 +838,7 @@ Message: "${text}"`;
       const host = req.headers.get("host");
       const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
       
-      const res = await fetch(`${protocol}://${host}/api/budgeting/transfer`, {
+      const res = await internalFetch(`${protocol}://${host}/api/budgeting/transfer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

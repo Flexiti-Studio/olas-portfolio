@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/adminSession";
 import type { Prisma } from "@prisma/client";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { deleteUnreferenced } from "@/lib/production/server";
@@ -12,6 +13,9 @@ type Ctx = RouteContext<"/api/production/[id]/versions/[versionId]">;
  * `data` is shallow-merged, so the client can save one field at a time.
  */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, versionId } = await ctx.params;
   try {
     const body = await req.json();
@@ -46,6 +50,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
 /** Delete a version and its assets. If it was current, the newest remaining one becomes current. */
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { id, versionId } = await ctx.params;
   const version = await prisma.stageVersion.findFirst({
     where: { id: versionId, productionId: id },

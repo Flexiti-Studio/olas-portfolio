@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from "@/lib/adminSession";
 import OpenAI from 'openai';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -31,6 +32,9 @@ async function webSearch(query: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const { company, role, depth } = await req.json();
   if (!company) return NextResponse.json({ error: 'Company is required' }, { status: 400 });
 
