@@ -6,6 +6,11 @@ import { ChevronLeft, ChevronRight, CheckCircle2, XCircle, RefreshCw, Shuffle, C
 import { FormattedMathText } from "@/components/admin/interview-prep/FormattedMathText";
 import AddSectionModal from "@/components/admin/interview-prep/AddSectionModal";
 import { CodeSectionViewer } from "@/components/admin/interview-prep/CodeSectionViewer";
+import MustKnowSection from "@/components/admin/interview-prep/MustKnowSection";
+import type { MustKnow } from "@/lib/study/mustKnow";
+import { contentInfo, formatRead } from "@/lib/study/reading";
+import { courseLength, describePace, formatStudyTime, type StudyPlan } from "@/lib/study/plan";
+import { SECONDS_PER_QUESTION, courseQuestions, gradeQuiz } from "@/lib/study/quiz";
 import { getEmbedVideoUrl, isEmbeddableVideoUrl } from "@/lib/videoUtils";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
@@ -65,6 +70,8 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
   const [showAddSectionModal, setShowAddSectionModal] = useState(false);
   const [isSavingSections, setIsSavingSections] = useState(false);
   const [isGeneratingAssessments, setIsGeneratingAssessments] = useState(false);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [isInLineup, setIsInLineup] = useState(false);
   const [isLineupLoading, setIsLineupLoading] = useState(false);
 
@@ -109,6 +116,13 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
           setActiveModuleId(data.modules[0].id);
           // Default to Table of Contents view first
           setActiveViewId("table-of-contents");
+          // "?topic=" links from the study plan open that topic
+          const topic = new URLSearchParams(window.location.search).get("topic");
+          const topicModule = topic && data.modules.find((m: any) => m.lessons?.some((l: any) => l.id === topic));
+          if (topicModule) {
+            setActiveModuleId(topicModule.id);
+            setActiveViewId(topic);
+          }
         }
         setLoading(false);
       })
@@ -116,6 +130,12 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
         setCourse(null);
         setLoading(false);
       });
+
+    // Daily pace, to show study time in days and weeks
+    fetch("/api/interview-prep/plan")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => setPlan(data?.plan ?? null))
+      .catch(() => { });
 
     // Check lineup state
     fetch("/api/interview-prep/lineup")
@@ -151,6 +171,10 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
 
   const activeModule = course?.modules?.find((m: any) => m.id === activeModuleId);
   const activeLesson = activeModule?.lessons?.find((l: any) => l.id === activeViewId);
+  const activeContent = contentInfo(activeLesson?.content);
+  const courseReadSeconds = (course?.modules ?? [])
+    .flatMap((m: any) => m.lessons ?? [])
+    .reduce((sum: number, l: any) => sum + contentInfo(l.content).readSeconds, 0);
   const completedLessons: string[] = course?.progress?.completed_lessons || [];
 
   // Calculate live total lessons and live percentage so progress never relies solely on stagnant database percentages
@@ -159,7 +183,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
     ? Math.min(100, Math.round((completedLessons.length / totalCourseLessons) * 100))
     : (course?.progress?.overall_percentage || 0);
 
-  const allQuestions = (course?.modules ?? []).map((m: any) => (m.quiz?.questions || []).map((q: any) => ({ ...q, id: `${m.id}_${q.id || Math.random()}` }))).flat();
+  const allQuestions = courseQuestions(course?.modules ?? []);
   const allFlashcards = (course?.modules ?? []).map((m: any) => m.flashcards || []).flat();
 
   const handleCoverImageUpload = async (file: File) => {
@@ -447,6 +471,42 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
     }
   };
 
+  const handleRecalculateTimes = async () => {
+    setIsRecalculating(true);
+    try {
+      const res = await fetch(`/api/interview-prep/${courseId}/topic-times`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not work out the topic times.");
+      setCourse((prev: any) => prev && ({
+        ...prev,
+        times_set: true,
+        estimated_duration: data.estimatedDuration,
+        modules: prev.modules.map((m: any) => ({
+          ...m,
+          lessons: m.lessons.map((l: any) => ({ ...l, estimated_minutes: data.minutes[l.id] ?? l.estimated_minutes })),
+        })),
+      }));
+      showToast(
+        `${data.estimatedDuration}: 1 to 3 sessions of 2 hours per topic.`,
+        "success"
+      );
+    } catch (err: any) {
+      showToast(err.message || "Could not work out the topic times.", "error");
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
+
+  const handleMustKnowChange = (lessonId: string, mustKnow: MustKnow) => {
+    setCourse((prev: any) => prev && ({
+      ...prev,
+      modules: prev.modules.map((m: any) => ({
+        ...m,
+        lessons: m.lessons.map((l: any) => (l.id === lessonId ? { ...l, content: { ...(l.content || {}), mustKnow } } : l)),
+      })),
+    }));
+  };
+
   const submitQuiz = async (forceSubmit = false) => {
     if (!forceSubmit && Object.keys(quizAnswers).length < allQuestions.length) {
       showConfirm(
@@ -461,38 +521,32 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
 
   const performSubmitQuiz = async () => {
     setIsGrading(true);
-    let score = 0;
-    const total = allQuestions.length;
-    if (total === 0) {
+    if (allQuestions.length === 0) {
       setIsGrading(false);
       return;
     }
 
-    for (const q of allQuestions) {
-      if (q.type === "multiple_choice" || q.type === "true_false") {
-        if (quizAnswers[q.id] === q.correctAnswer) score++;
-      }
-    }
-
-    const pct = Math.round((score / total) * 100);
-    const passed = pct >= 80;
-
-    setQuizResults({ score: pct, passed });
+    const results = gradeQuiz(allQuestions, quizAnswers);
+    setQuizResults(results);
 
     try {
-      await fetch(`/api/interview-prep/${courseId}/progress`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ finalQuizScore: pct })
+      const res = await fetch(`/api/interview-prep/${courseId}/progress`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ finalQuizScore: results.score })
       });
-      setCourse((c: any) => ({ ...c, progress: { ...c.progress, quiz_average: pct } }));
-    } catch { }
+      if (!res.ok) throw new Error();
+      const saved = await res.json();
+      setCourse((c: any) => ({ ...c, progress: { ...c.progress, ...saved } }));
+    } catch {
+      showToast("Your score could not be saved.", "error");
+    }
 
     setIsGrading(false);
   };
 
   useEffect(() => {
-    if (activeViewId === "final-quiz" && !quizResults && allQuestions.length > 0) {
+    if (activeViewId === "final-quiz" && quizStarted && !quizResults && allQuestions.length > 0) {
       if (timeLeft === null) {
-        setTimeLeft(allQuestions.length * 180);
+        setTimeLeft(allQuestions.length * SECONDS_PER_QUESTION);
       }
       const timerId = setInterval(() => {
         setTimeLeft((prev) => {
@@ -505,10 +559,10 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
         });
       }, 1000);
       return () => clearInterval(timerId);
-    } else if (activeViewId !== "final-quiz" || quizResults) {
+    } else {
       setTimeLeft(null);
     }
-  }, [activeViewId, quizResults, allQuestions.length, timeLeft === null]);
+  }, [activeViewId, quizStarted, quizResults, allQuestions.length, timeLeft === null]);
 
   useEffect(() => {
     if (timeLeft === 0 && !isGrading && !quizResults) {
@@ -915,8 +969,10 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
 
               <h1 className="text-3xl font-bold mb-2 leading-tight">{activeLesson.title}</h1>
               <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-zinc-500 mb-8 pb-4 border-b border-zinc-800/80">
-                <div className="flex items-center gap-4">
-                  <span className="flex items-center gap-1"><Clock size={13} /> {activeLesson.estimated_minutes} min read</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="flex items-center gap-1" title={`Reading, videos, practice and review. ${describePace(plan ?? undefined)}.`}><Clock size={13} /> {formatStudyTime(activeLesson.estimated_minutes, plan ?? undefined)}</span>
+                  <span title="Based on the text on this page and how hard it is to read">{formatRead(activeContent.readSeconds)}</span>
+                  {activeContent.videos > 0 && <span>{activeContent.videos} {activeContent.videos === 1 ? "video" : "videos"}</span>}
                   {completedLessons.includes(activeLesson.id) && (
                     <span className="flex items-center gap-1 text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
                       <CheckCircle2 size={13} /> Completed
@@ -1161,6 +1217,14 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                 </div>
               )}
 
+              <MustKnowSection
+                key={activeLesson.id}
+                courseId={courseId}
+                lessonId={activeLesson.id}
+                mustKnow={activeLesson.content?.mustKnow}
+                onChange={handleMustKnowChange}
+              />
+
               {/* Tip banner */}
               <div className="mt-8 p-4 bg-zinc-900/50 border border-zinc-800 rounded-xl flex items-center justify-between gap-3 text-sm text-zinc-400">
                 <div className="flex items-center gap-3">
@@ -1233,10 +1297,25 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                       <span>•</span>
                       <span className="flex items-center gap-1.5 font-medium text-zinc-300">
                         <Clock size={14} className="text-amber-400" />
-                        {course.estimated_duration}
+                        <span title={course.times_set ? describePace(plan ?? undefined) : undefined}>
+                          {course.times_set
+                            ? formatStudyTime(courseLength(course, { basis: "topics", courseHours: plan?.courseHours ?? {} }).minutes, plan ?? undefined)
+                            : course.estimated_duration}
+                        </span>
                       </span>
                     </>
                   )}
+                  <span>•</span>
+                  <span className="font-medium text-zinc-300" title="Time to read the text on its topics right now">{formatRead(courseReadSeconds)}</span>
+                  {!course.times_set && <button
+                    onClick={handleRecalculateTimes}
+                    disabled={isRecalculating}
+                    title="Gives each topic 1 to 3 sessions of 2 hours, once, by how much it covers"
+                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    {isRecalculating ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                    {isRecalculating ? "Calculating..." : "Set study times"}
+                  </button>}
                 </div>
               </div>
 
@@ -1301,6 +1380,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                       <div className="grid grid-cols-1 gap-2 pt-2 border-t border-zinc-800/80">
                         {(mod.lessons ?? []).map((les: any, lIdx: number) => {
                           const isDone = completedLessons.includes(les.id);
+                          const info = contentInfo(les.content);
                           const hasSections = les.content?.sections && les.content.sections.length > 0;
                           return (
                             <div
@@ -1328,7 +1408,9 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                                     {les.title}
                                   </div>
                                   <div className="text-[11px] text-zinc-500 flex items-center gap-2 mt-0.5">
-                                    <span>{les.estimated_minutes || 5} min read</span>
+                                    <span>{formatStudyTime(les.estimated_minutes || 5, plan ?? undefined)}</span>
+                                    <span>{formatRead(info.readSeconds)}</span>
+                                    {info.videos > 0 && <span>{info.videos} {info.videos === 1 ? "video" : "videos"}</span>}
                                     <span>•</span>
                                     <span className={hasSections ? "text-emerald-400" : "text-amber-400/90"}>
                                       {hasSections ? `${les.content.sections.length} content sections` : "Needs content sections"}
@@ -1390,7 +1472,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                       const chosen = quizAnswers[q.id];
                       const correct = q.correctAnswer;
                       const isRight = chosen === correct;
-                      const opts = q.options?.length ? q.options : ["True", "False"];
+                      const opts = q.options;
                       const letters = ["A", "B", "C", "D", "E"];
                       return (
                         <div key={q.id} className={`rounded-2xl border p-5 ${isRight ? "bg-emerald-950/20 border-emerald-800/40" : "bg-red-950/20 border-red-800/40"
@@ -1445,7 +1527,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                       <div className="text-xs text-zinc-500 mt-1">Questions</div>
                     </div>
                     <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center">
-                      <div className="text-2xl font-bold text-white">{Math.ceil(allQuestions.length * 1.5)}</div>
+                      <div className="text-2xl font-bold text-white">{Math.ceil((allQuestions.length * SECONDS_PER_QUESTION) / 60)}</div>
                       <div className="text-xs text-zinc-500 mt-1">Minutes</div>
                     </div>
                     <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center">
@@ -1456,7 +1538,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
 
                   {course.progress?.quiz_average > 0 && (
                     <div className="mb-6 text-sm text-zinc-500">
-                      Your best score: <span className="text-indigo-400 font-bold">{course.progress.quiz_average}%</span>
+                      Your last score: <span className="text-indigo-400 font-bold">{course.progress.quiz_average}%</span>
                     </div>
                   )}
 
@@ -1515,10 +1597,7 @@ export default function CourseView({ params }: { params: Promise<{ courseId: str
                       <h3 className="text-xl font-semibold mb-7 leading-relaxed text-white">{allQuestions[quizStep].question}</h3>
 
                       <div className="space-y-3">
-                        {(allQuestions[quizStep].options?.length
-                          ? allQuestions[quizStep].options
-                          : ["True", "False"]
-                        ).map((opt: string, oi: number) => {
+                        {allQuestions[quizStep].options.map((opt: string, oi: number) => {
                           const letters = ["A", "B", "C", "D", "E"];
                           const selected = quizAnswers[allQuestions[quizStep].id] === opt;
                           return (

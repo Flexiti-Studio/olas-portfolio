@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
+import { coursesWithTimesSet } from '@/lib/study/timesSet';
+import { contentInfo, type LessonContent } from '@/lib/study/reading';
 
 export async function GET() {
   const denied = await requireAdmin();
@@ -12,18 +14,41 @@ export async function GET() {
       include: {
         progress: true,
         application: { select: { id: true, company: true, job_title: true } },
-        modules: { select: { id: true, _count: { select: { lessons: true } } } },
+        modules: {
+          orderBy: { order: 'asc' },
+          select: {
+            id: true,
+            _count: { select: { lessons: true } },
+            lessons: { orderBy: { order: 'asc' }, select: { id: true, title: true, estimated_minutes: true, content: true } },
+          }
+        },
       }
     });
 
+    const timesSet = await coursesWithTimesSet();
+
     // Ensure overall_percentage accurately reflects completed_lessons in real-time
-    const enriched = courses.map(c => {
+    const enriched = courses.map(({ source_text: _sourceText, modules, ...rest }) => {
+      // The lesson text is only needed here, for the read time; it is not sent to the browser.
+      let readSeconds = 0;
+      const c = {
+        ...rest,
+        modules: modules.map(m => ({
+          ...m,
+          lessons: m.lessons.map(({ content, ...lesson }) => {
+            readSeconds += contentInfo(content as LessonContent | null).readSeconds;
+            return lesson;
+          }),
+        })),
+      };
       const totalLessons = c.modules?.reduce((acc: number, m: any) => acc + (m._count?.lessons || 0), 0) || 0;
       const completedCount = c.progress?.completed_lessons?.length || 0;
       const calculatedPct = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
 
       return {
         ...c,
+        times_set: timesSet.has(c.id),
+        read_seconds: readSeconds,
         progress: c.progress
           ? {
             ...c.progress,

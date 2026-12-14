@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
 import OpenAI from 'openai';
+import { pickExcerpts } from "@/lib/study/excerpts";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -83,7 +84,7 @@ CONTENT QUALITY STANDARDS:
 
     const userPrompt = `STUDY MATERIAL SUMMARY / CONTEXT:
 ---
-${course.source_text ? course.source_text.slice(0, 14000) : 'No study material provided.'}
+${course.source_text ? pickExcerpts(course.source_text, 14000, [module.title, ...module.lessons.map(l => l.title)].join(' ')) : 'No study material provided.'}
 ---
 
 COURSE SETTINGS:
@@ -209,13 +210,15 @@ Return this EXACT JSON structure:
 
     // Save generated content to database
     // 1. Save lesson contents
+    const missing = new Set(module.lessons.map(l => l.id));
     if (Array.isArray(parsed.lessons)) {
       for (const les of parsed.lessons) {
-        if (les.id && les.content) {
+        if (missing.has(les.id) && les.content?.sections?.length) {
           await prisma.lesson.update({
             where: { id: les.id },
             data: { content: les.content }
           });
+          missing.delete(les.id);
         }
       }
     }
@@ -247,6 +250,10 @@ Return this EXACT JSON structure:
           back: fc.back || 'Answer'
         }))
       });
+    }
+
+    if (missing.size) {
+      return NextResponse.json({ error: `${missing.size} of ${module.lessons.length} lessons were not written.` }, { status: 502 });
     }
 
     return NextResponse.json({ success: true });

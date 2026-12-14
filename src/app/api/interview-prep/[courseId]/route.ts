@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from "@/lib/adminSession";
 import { prisma } from '@/lib/prisma';
+import { areTimesSet, timesSetKey } from '@/lib/study/timesSet';
 
 export async function GET(req: NextRequest, context: { params: Promise<{ courseId: string }> }) {
   const denied = await requireAdmin();
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ courseI
 
     const enrichedCourse = {
       ...course,
+      times_set: await areTimesSet(courseId),
       progress: course.progress
         ? {
           ...course.progress,
@@ -138,6 +140,7 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ cour
   try {
     const { courseId } = await context.params;
     await prisma.course.delete({ where: { id: courseId } });
+    await prisma.setting.deleteMany({ where: { key: timesSetKey(courseId) } });
     return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

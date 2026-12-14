@@ -2,7 +2,8 @@
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, X, ChevronRight, CheckCircle2, Loader2, BookOpen, Sparkles, ListFilter, ArrowLeft } from "lucide-react";
+import { Upload, FileText, X, XCircle, ChevronRight, CheckCircle2, Loader2, BookOpen, Sparkles, ListFilter, ArrowLeft } from "lucide-react";
+import { readPdf } from "@/lib/study/pdfText";
 
 const FOCUS_AREAS = ["Technical Skills", "Behavioural Questions", "System Design", "Company Culture", "Role-specific Knowledge", "General Interview Tips"];
 const DEPTHS = [
@@ -11,19 +12,7 @@ const DEPTHS = [
   { id: "comprehensive", label: "Comprehensive", sub: "8+ modules" },
 ];
 
-async function extractPdfText(file: File): Promise<string> {
-  const pdfjsLib = await import("pdfjs-dist");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-  const buffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-  let text = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    text += content.items.map((it: any) => it.str).join(" ") + "\n";
-  }
-  return text;
-}
+type ModuleStatus = "pending" | "generating" | "completed" | "failed";
 
 function CourseCreatorContent() {
   const router = useRouter();
@@ -40,6 +29,8 @@ function CourseCreatorContent() {
   const [pastedText, setPastedText] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfPages, setPdfPages] = useState(0);
+  const [pdfText, setPdfText] = useState("");
+  const [isReadingPdf, setIsReadingPdf] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [courseTitle, setCourseTitle] = useState("");
   const [courseType, setCourseType] = useState<"interview" | "learning">("interview");
@@ -51,8 +42,9 @@ function CourseCreatorContent() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [syllabusStatus, setSyllabusStatus] = useState<"pending" | "generating" | "completed">("pending");
   const [syllabusStep, setSyllabusStep] = useState(1);
-  const [modulesList, setModulesList] = useState<{ id: string; title: string; status: "pending" | "generating" | "completed" }[]>([]);
-  const [currentGeneratingModuleIndex, setCurrentGeneratingModuleIndex] = useState<number | null>(null);
+  const [modulesList, setModulesList] = useState<{ id: string; title: string; status: ModuleStatus }[]>([]);
+  // Set once the course is saved; its modules are then written one by one
+  const [savedCourseId, setSavedCourseId] = useState<string | null>(null);
 
   // Manual mode state
   const [manualTopics, setManualTopics] = useState("");
@@ -67,31 +59,67 @@ function CourseCreatorContent() {
   };
 
   useEffect(() => {
-    fetch("/api/applications").then(r => r.json()).then(setApplications).catch(() => { });
+    fetch("/api/applications").then(r => r.json()).then(d => setApplications(Array.isArray(d) ? d : [])).catch(() => { });
   }, []);
 
   const handleFile = useCallback(async (file: File) => {
-    if (!file.type.includes("pdf")) return;
-    setPdfFile(file);
+    if (!file.type.includes("pdf")) { showToast("Please choose a PDF file.", "error"); return; }
+    setPdfFile(null);
+    setPdfText("");
+    setIsReadingPdf(true);
     try {
-      const pdfjsLib = await import("pdfjs-dist");
-      pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      setPdfPages(pdf.numPages);
-    } catch { }
+      const { text, pages } = await readPdf(file);
+      if (!text) {
+        showToast("This PDF has no readable text. It may be a scan.", "error");
+        return;
+      }
+      setPdfText(text);
+      setPdfPages(pages);
+      setPdfFile(file);
+    } catch (err) {
+      console.error(err);
+      showToast("Could not read this PDF.", "error");
+    } finally {
+      setIsReadingPdf(false);
+    }
   }, []);
 
   const toggleFocus = (area: string) =>
     setFocusAreas(prev => prev.includes(area) ? prev.filter(a => a !== area) : [...prev, area]);
 
+  /** Writes the lessons of each module in turn. Opens the course only when every module worked. */
+  const generateModules = async (courseId: string, modules: { id: string; title: string }[]) => {
+    const setStatus = (id: string, status: ModuleStatus) =>
+      setModulesList(prev => prev.map(m => m.id === id ? { ...m, status } : m));
+    let failed = 0;
+
+    for (const mod of modules) {
+      setStatus(mod.id, "generating");
+      try {
+        const res = await fetch("/api/interview-prep/generate-module", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ courseId, moduleId: mod.id, courseType, learningLevel }),
+        });
+        if (!res.ok) throw new Error();
+        setStatus(mod.id, "completed");
+      } catch {
+        failed++;
+        setStatus(mod.id, "failed");
+      }
+    }
+
+    if (failed) {
+      showToast(`${failed} ${failed === 1 ? "module" : "modules"} could not be written.`, "error");
+    } else {
+      showToast("Course created successfully!", "success");
+      router.push(`/admin/interview-prep/${courseId}`);
+    }
+  };
+
   // Automatic full generation handler
   const handleGenerate = async () => {
-    let text = "";
-    if (tab === "text") text = pastedText.trim();
-    else if (pdfFile) {
-      try { text = await extractPdfText(pdfFile); } catch { showToast("Failed to read PDF.", "error"); return; }
-    }
+    const text = tab === "text" ? pastedText.trim() : pdfText;
     if (!text) { showToast("Please provide study material.", "error"); return; }
 
     const linkedApp = applications.find(a => a.id === applicationId);
@@ -99,7 +127,7 @@ function CourseCreatorContent() {
     setSyllabusStatus("generating");
     setSyllabusStep(1);
     setModulesList([]);
-    setCurrentGeneratingModuleIndex(null);
+    setSavedCourseId(null);
 
     try {
       const res = await fetch("/api/interview-prep/generate", {
@@ -116,6 +144,7 @@ function CourseCreatorContent() {
       const decoder = new TextDecoder();
       let buffer = "";
       let generatedCourse: any = null;
+      let generationError = "";
 
       while (true) {
         const { value, done } = await reader.read();
@@ -132,12 +161,13 @@ function CourseCreatorContent() {
               setSyllabusStep(data.step);
             }
             if (data.result) generatedCourse = data.result;
+            if (data.error) generationError = data.error;
           } catch { }
         }
       }
 
       if (!generatedCourse?.modules?.length) {
-        showToast("Syllabus generation failed. Try again.", "error");
+        showToast(generationError || "Syllabus generation failed. Try again.", "error");
         setIsGenerating(false);
         return;
       }
@@ -151,7 +181,7 @@ function CourseCreatorContent() {
           title: generatedCourse.title || courseTitle || "Study Course",
           description: generatedCourse.description,
           sourceType: tab,
-          sourceText: tab === "text" ? text : `[PDF: ${pdfFile?.name}]`,
+          sourceText: text,
           focusAreas,
           depth,
           estimatedDuration: generatedCourse.estimatedDuration,
@@ -169,30 +199,10 @@ function CourseCreatorContent() {
         }));
         setModulesList(initialModules);
 
-        // Sequentially generate content for each module
-        for (let i = 0; i < initialModules.length; i++) {
-          setCurrentGeneratingModuleIndex(i);
-          setModulesList(prev => prev.map((m, idx) => idx === i ? { ...m, status: "generating" } : m));
-
-          const modGenRes = await fetch("/api/interview-prep/generate-module", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              courseId: saved.id,
-              moduleId: initialModules[i].id,
-              courseType,
-              learningLevel
-            })
-          });
-
-          if (!modGenRes.ok) {
-            showToast(`Warning: Failed to generate content for "${initialModules[i].title}".`, "error");
-          }
-          setModulesList(prev => prev.map((m, idx) => idx === i ? { ...m, status: "completed" } : m));
-        }
-
-        showToast("Course created successfully!", "success");
-        router.push(`/admin/interview-prep/${saved.id}`);
+        setSavedCourseId(saved.id);
+        // Study times; the course still works without them
+        fetch(`/api/interview-prep/${saved.id}/topic-times`, { method: "POST" }).catch(() => { });
+        await generateModules(saved.id, initialModules);
       } else {
         const err = await saveRes.json();
         showToast(`Failed to save course syllabus: ${err.error || "Unknown error"}`, "error");
@@ -259,6 +269,8 @@ function CourseCreatorContent() {
       }
 
       const saved = await saveRes.json();
+      // Study times; the course still works without them
+      await fetch(`/api/interview-prep/${saved.id}/topic-times`, { method: "POST" }).catch(() => { });
       showToast("Course shell & Table of Contents created!", "success");
       router.push(`/admin/interview-prep/${saved.id}`);
     } catch (err: any) {
@@ -272,16 +284,23 @@ function CourseCreatorContent() {
   if (isGenerating) {
     const totalSteps = 1 + modulesList.length;
     const completedCount = (syllabusStatus === "completed" ? 1 : 0) + modulesList.filter(m => m.status === "completed").length;
+    const failedModules = modulesList.filter(m => m.status === "failed");
+    const isFinished = modulesList.length > 0 && modulesList.every(m => m.status === "completed" || m.status === "failed");
+    const hasStopped = isFinished && failedModules.length > 0;
     const progressPercent = totalSteps > 1 ? Math.round((completedCount / totalSteps) * 100) : 0;
 
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-8">
         <div className="max-w-md w-full bg-zinc-900 border border-zinc-800 p-8 rounded-2xl shadow-2xl">
           <div className="flex items-center gap-4 mb-6">
-            <Loader2 className="animate-spin text-indigo-400" size={32} />
+            {hasStopped ? <XCircle className="text-red-400 shrink-0" size={32} /> : <Loader2 className="animate-spin text-indigo-400 shrink-0" size={32} />}
             <div>
-              <h2 className="text-xl font-bold">Creating Your Course...</h2>
-              <p className="text-zinc-500 text-sm">Generating comprehensive lessons and materials</p>
+              <h2 className="text-xl font-bold">{hasStopped ? "Some modules failed" : "Creating Your Course..."}</h2>
+              <p className="text-zinc-400 text-sm">
+                {hasStopped
+                  ? `${failedModules.length} of ${modulesList.length} modules could not be written. The rest of the course is saved.`
+                  : "Generating comprehensive lessons and materials"}
+              </p>
             </div>
           </div>
 
@@ -302,9 +321,11 @@ function CourseCreatorContent() {
                 <div key={m.id} className="flex items-center gap-3">
                   {isDone ? <CheckCircle2 size={18} className="text-emerald-400 shrink-0" /> :
                     isGeneratingMod ? <Loader2 size={18} className="animate-spin text-indigo-400 shrink-0" /> :
+                      m.status === "failed" ? <XCircle size={18} className="text-red-400 shrink-0" /> :
                       <div className="w-[18px] h-[18px] rounded-full border border-zinc-800 shrink-0" />}
                   <span className="text-sm">
                     {isGeneratingMod ? "Generating " : ""}Module {idx + 1}: {m.title}
+                    {m.status === "failed" && <span className="text-red-400 font-semibold"> (failed)</span>}
                   </span>
                 </div>
               );
@@ -320,6 +341,23 @@ function CourseCreatorContent() {
               <div className="bg-indigo-500 h-2 rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
             </div>
           </div>
+
+          {hasStopped && savedCourseId && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                onClick={() => generateModules(savedCourseId, failedModules)}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold"
+              >
+                Try failed modules again
+              </button>
+              <button
+                onClick={() => router.push(`/admin/interview-prep/${savedCourseId}`)}
+                className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold"
+              >
+                Open course anyway
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -446,11 +484,15 @@ function CourseCreatorContent() {
                   }`}
               >
                 <input ref={fileRef} type="file" accept=".pdf" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
-                {pdfFile ? (
+                {isReadingPdf ? (
+                  <div className="flex flex-col items-center gap-3 text-sm text-zinc-300">
+                    <Loader2 size={28} className="animate-spin text-indigo-400" /> Reading your PDF...
+                  </div>
+                ) : pdfFile ? (
                   <div>
                     <FileText size={32} className="mx-auto mb-3 text-indigo-400" />
                     <p className="font-medium text-white">{pdfFile.name}</p>
-                    <p className="text-sm text-zinc-500 mt-1">{pdfPages} pages</p>
+                    <p className="text-sm text-zinc-500 mt-1">{pdfPages} {pdfPages === 1 ? "page" : "pages"}, {pdfText.length.toLocaleString()} characters read</p>
                     <button onClick={e => { e.stopPropagation(); setPdfFile(null); setPdfPages(0); }}
                       className="mt-3 text-xs text-red-400 hover:text-red-300 flex items-center gap-1 mx-auto">
                       <X size={12} /> Remove

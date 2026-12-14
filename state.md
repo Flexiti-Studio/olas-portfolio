@@ -9,6 +9,16 @@
   - **Runtime**: guarded routes must run on Node.js, never `runtime = "edge"`: `adminSession.ts` needs `node:crypto`.
   - **Known gaps**: Telegram webhooks do not verify the sender; trading and journal pages and their server actions have no login.
 
+- Study plan and Must know (`/admin/interview-prep`), 2026-12-14:
+  - **Study plan**: `StudyPlanPanel` + `src/lib/study/plan.ts` (pure maths), saved in the `study_plan` settings row through `GET/PUT /api/interview-prep/plan`. Covers line-up courses in order. `basis` picks topic times or each course's stated length ("12 weeks" alone is counted as 7 h a week); `courseHours` overrides both. Saving fixes `targetDate`; the finish date is recalculated from today and the topics left.
+  - **Must know**: `MustKnowSection` under each topic. `POST /api/interview-prep/[courseId]/must-know` writes 6-8 questions with model answers (`gpt-5.4`), `PATCH` marks one as known. Stored in `lesson.content.mustKnow`, so code that saves lesson content must spread the existing content.
+  - `?topic=<lessonId>` on a course page opens that topic.
+  - **Study time display**: `formatStudyTime` shows hours, study days and weeks at the saved plan's pace (2 h every day until one is saved).
+  - **Topic times**: `estimated_minutes` is study time (reading, videos, practice, review), not reading time. `POST /api/interview-prep/[courseId]/topic-times` (`src/lib/study/topicTimes.ts`) gives each topic 1, 2 or 3 sessions of 2 hours (simple, normal, heavy); the AI only picks the size, and course lengths in the notes are ignored because they are classroom timetables. Runs once per course, at creation; a `study_times_set:<courseId>` settings row then locks it (409), so study time never changes. "Set study times" appears only for courses without that row. `contentInfo` (`reading.ts`) works out read time live: 140-240 words a minute by Flesch reading ease, plus 4 s per code line; never stored. The list route returns the course total as `read_seconds` and strips lesson content.
+  - **Quiz**: use `courseQuestions`/`gradeQuiz` (`src/lib/study/quiz.ts`). Saved questions have no ids, so ids come from the position.
+  - **Source material**: PDFs are read in the browser (`pdfText.ts`, worker bundled with the app) and the full text is saved in `source_text`. `pickExcerpts` fits long material into a prompt by topic. `generate-module` returns 502 if any lesson was not written; the creation page then offers a retry.
+  - **Dashboard**: loads courses, line-up and plan together, with a separate error state. The line-up shows the next three unfinished courses until "Show all". The course grid uses date sections by last studied or created; the progress and quiz sorts stay one ranked list.
+
 - Speed Apply portfolio switch (2026-12-13, `src/lib/career/portfolios.ts`): chooses between ola.flexitistudio.com and olas-portfolio.vercel.app for Quick Copy, CV, cover letter and Ask Bot; saved in localStorage. Default is the Vercel site because flexitistudio.com had no DNS records on that date. CV contact details come from `CONTACT` in `baseProfile.ts`, not from the AI. `AtsCvPdfTemplate` section titles must not use `letterSpacing`: PDF parsers read them as separate letters.
 
 - Application Tracker and shared delete pop-up, 2026-12-13:

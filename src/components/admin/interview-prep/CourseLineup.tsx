@@ -21,9 +21,17 @@ import {
   GraduationCap
 } from "lucide-react";
 
+import { formatRead } from "@/lib/study/reading";
+import { courseLength, describePace, formatDay, formatMinutes, formatStudyTime, type CourseSchedule, type StudyPlan } from "@/lib/study/plan";
+
+const PREVIEW_COUNT = 3;
+
 interface CourseLineupProps {
   courses: any[];
   lineupIds: string[];
+  /** Finish dates from the study plan, by course id */
+  schedule?: Record<string, CourseSchedule>;
+  plan?: StudyPlan | null;
   onUpdateLineup: (newLineupIds: string[]) => void;
   onOpenNewCourseModal?: () => void;
 }
@@ -31,11 +39,14 @@ interface CourseLineupProps {
 export default function CourseLineup({
   courses,
   lineupIds,
+  schedule,
+  plan,
   onUpdateLineup,
   onOpenNewCourseModal,
 }: CourseLineupProps) {
   const router = useRouter();
   const [isAddingCourse, setIsAddingCourse] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   // Map IDs to actual course objects in the exact line-up order
   const lineupCourses = lineupIds
@@ -69,6 +80,11 @@ export default function CourseLineup({
   const activeCourse = lineupCourses.find(
     c => (c.progress?.overall_percentage || 0) < 100
   ) || lineupCourses[0];
+
+  // Until "Show all", only the next unfinished courses are listed. Numbers stay those of the full line-up.
+  const unfinished = lineupCourses.filter(c => (c.progress?.overall_percentage || 0) < 100);
+  const preview = (unfinished.length ? unfinished : lineupCourses).slice(0, PREVIEW_COUNT);
+  const visibleCourses = showAll ? lineupCourses : preview;
 
   return (
     <div className="bg-gradient-to-b from-zinc-900/90 to-zinc-950/90 border border-indigo-900/40 rounded-3xl p-6 md:p-7 shadow-2xl relative overflow-hidden space-y-6">
@@ -194,14 +210,16 @@ export default function CourseLineup({
       ) : (
         /* Sequential Line-up Cards */
         <div className="space-y-3">
-          <AnimatePresence>
-            {lineupCourses.map((course, idx) => {
+          <AnimatePresence initial={false}>
+            {visibleCourses.map(course => {
+              const idx = lineupIds.indexOf(course.id);
               const pct = course.progress?.overall_percentage || 0;
               const isCompleted = pct === 100;
               const isCurrent = activeCourse?.id === course.id && !isCompleted;
               const moduleCount = course.modules?.length || 0;
               const quizAvg = course.progress?.quiz_average || 0;
-              const stepNumber = idx + 1;
+              const stepNumber = lineupCourses.indexOf(course) + 1;
+              const planned = schedule?.[course.id];
 
               return (
                 <motion.div
@@ -257,10 +275,16 @@ export default function CourseLineup({
                         {course.title}
                       </h3>
 
-                      <div className="flex items-center gap-3 text-xs text-zinc-500 font-medium mt-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400 font-medium mt-1">
                         <span>{moduleCount} modules</span>
                         <span>•</span>
-                        <span>{course.estimated_duration || "Self-paced"}</span>
+                        <span title={course.times_set ? describePace(plan ?? undefined) : undefined}>
+                          {course.times_set
+                            ? formatStudyTime(courseLength(course, { basis: "topics", courseHours: plan?.courseHours ?? {} }).minutes, plan ?? undefined)
+                            : course.estimated_duration || "Self-paced"}
+                        </span>
+                        <span>•</span>
+                        <span title="Time to read the text on its topics right now">{formatRead(course.read_seconds ?? 0)}</span>
                         {quizAvg > 0 && (
                           <>
                             <span>•</span>
@@ -268,6 +292,11 @@ export default function CourseLineup({
                           </>
                         )}
                       </div>
+                      {planned?.finishDate && (
+                        <p className="text-xs text-indigo-300 font-semibold mt-1">
+                          Finish by {formatDay(planned.finishDate)} ({formatMinutes(planned.remainingMinutes)} left)
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -327,6 +356,15 @@ export default function CourseLineup({
               );
             })}
           </AnimatePresence>
+          {lineupCourses.length > preview.length && (
+            <button
+              onClick={() => setShowAll(!showAll)}
+              aria-expanded={showAll}
+              className="w-full py-3 rounded-xl border border-zinc-800 hover:border-zinc-700 bg-zinc-900/60 text-sm font-semibold text-zinc-300 hover:text-white transition-colors"
+            >
+              {showAll ? `Show next ${preview.length} only` : `Show all ${lineupCourses.length} courses`}
+            </button>
+          )}
         </div>
       )}
     </div>

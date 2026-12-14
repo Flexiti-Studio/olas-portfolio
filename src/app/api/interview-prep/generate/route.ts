@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from "@/lib/adminSession";
 import OpenAI from 'openai';
+import { pickExcerpts } from "@/lib/study/excerpts";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -45,7 +46,7 @@ CRITICAL RULES:
 
         const userPrompt = `STUDY MATERIAL:
 ---
-${text.slice(0, 14000)}
+${pickExcerpts(text, 40000)}
 ---
 
 COURSE SETTINGS:

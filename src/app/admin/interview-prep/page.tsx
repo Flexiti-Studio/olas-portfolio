@@ -2,67 +2,77 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import { BookOpen, Plus, Trash2, Briefcase, GraduationCap, Clock, BarChart2, Zap, FileText, XCircle, CheckCircle2, X, ChevronRight, Activity, Award, Sparkles, BookMarked, ListFilter, Play, Check } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import CourseLineup from "@/components/admin/interview-prep/CourseLineup";
+import ConfirmDeleteDialog from "@/components/admin/ConfirmDeleteDialog";
+import { DateSectionHeader, NumberBadge } from "@/components/admin/production/DateSection";
+import { groupByDateNumbered } from "@/lib/production/dateGroups";
+import StudyPlanPanel from "@/components/admin/interview-prep/StudyPlanPanel";
+import { buildSchedule, type StudyPlan } from "@/lib/study/plan";
+
+const SOURCE_LABEL: Record<string, string> = { pdf: "PDF", text: "Text", manual_topics: "Topic list" };
 
 export default function InterviewPrepList() {
   const router = useRouter();
   const [courses, setCourses] = useState<any[]>([]);
   const [lineupIds, setLineupIds] = useState<string[]>([]);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("last_studied");
 
-  // Custom confirmation modal
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    onConfirm: () => void;
-  } | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState<any>(null);
 
   // Creation Mode Selection Modal
   const [creationModalOpen, setCreationModalOpen] = useState(false);
 
-  useEffect(() => {
-    fetchCourses();
-    fetchLineup();
-  }, []);
-
-  const fetchCourses = async () => {
+  const loadDashboard = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const r = await fetch("/api/interview-prep");
-      if (r.ok) {
-        setCourses(await r.json());
-      }
-    } catch { }
-    finally { setLoading(false); }
+      const [courseList, lineup, studyPlan] = await Promise.all(
+        ["", "/lineup", "/plan"].map(async path => {
+          const r = await fetch(`/api/interview-prep${path}`);
+          if (r.status === 401) throw new Error("Log in with your admin passcode to see your courses.");
+          if (!r.ok) throw new Error("Something went wrong on the server. Your courses are not lost.");
+          return r.json();
+        })
+      );
+      setCourses(courseList);
+      setLineupIds(Array.isArray(lineup.lineupIds) ? lineup.lineupIds : []);
+      setPlan(studyPlan.plan);
+    } catch (e) {
+      // A failed connection throws a TypeError with a browser-specific message
+      setLoadError(e instanceof Error && !(e instanceof TypeError) ? e.message : "Check your internet connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const fetchLineup = async () => {
-    try {
-      const r = await fetch("/api/interview-prep/lineup");
-      if (r.ok) {
-        const data = await r.json();
-        if (Array.isArray(data.lineupIds)) {
-          setLineupIds(data.lineupIds);
-        }
-      }
-    } catch { }
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  const refreshCourses = async () => {
+    const r = await fetch("/api/interview-prep");
+    if (r.ok) setCourses(await r.json());
   };
 
   const handleUpdateLineup = async (newLineupIds: string[]) => {
+    const previous = lineupIds;
     setLineupIds(newLineupIds);
     try {
-      await fetch("/api/interview-prep/lineup", {
+      const r = await fetch("/api/interview-prep/lineup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lineupIds: newLineupIds })
       });
-    } catch (e) {
-      console.error("Failed to persist lineup:", e);
+      if (!r.ok) throw new Error();
+    } catch {
+      setLineupIds(previous);
+      toast.error("Could not save your line-up. Please try again.");
     }
   };
 
@@ -75,28 +85,11 @@ export default function InterviewPrepList() {
     handleUpdateLineup(updated);
   };
 
-  const showConfirm = (title: string, message: string, onConfirm: () => void) => {
-    setConfirmModal({
-      isOpen: true,
-      title,
-      message,
-      onConfirm: () => {
-        onConfirm();
-        setConfirmModal(null);
-      }
-    });
-  };
-
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    showConfirm(
-      "Delete Course",
-      "Are you sure you want to delete this prep course and all its modules, lessons, quizzes, and progress? This cannot be undone.",
-      async () => {
-        await fetch(`/api/interview-prep/${id}`, { method: "DELETE" });
-        setCourses(c => c.filter(x => x.id !== id));
-      }
-    );
+  const deleteCourse = async (id: string) => {
+    const r = await fetch(`/api/interview-prep/${id}`, { method: "DELETE" });
+    if (!r.ok) throw new Error("Could not delete the course. Please try again.");
+    setCourses(c => c.filter(x => x.id !== id));
+    if (lineupIds.includes(id)) handleUpdateLineup(lineupIds.filter(x => x !== id));
   };
 
   const filtered = courses
@@ -113,12 +106,21 @@ export default function InterviewPrepList() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-  // Goal & Analytics calculations
-  const lastStudiedCourse = [...courses].sort((a, b) => {
-    const timeA = new Date(a.progress?.last_studied_at || a.created_at).getTime();
-    const timeB = new Date(b.progress?.last_studied_at || b.created_at).getTime();
-    return timeB - timeA;
-  })[0];
+  // Sections follow the date being sorted by. Progress and quiz are rankings, so those stay one list.
+  const cardDate = (c: any) => (sort === "created" ? c.created_at : c.progress?.last_studied_at || c.created_at);
+  const courseGroups = sort === "progress" || sort === "quiz"
+    ? [{ label: null, items: filtered.map((item, i) => ({ item, n: i + 1 })) }]
+    : groupByDateNumbered(filtered, cardDate);
+
+  const lineupCourses = lineupIds.map(id => courses.find(c => c.id === id)).filter(Boolean);
+  const schedule = plan ? buildSchedule(lineupCourses, plan) : null;
+
+  // Same course as "Up Next" in the line-up; without one, the unfinished course studied last.
+  const isUnfinished = (c: any) => (c.progress?.overall_percentage || 0) < 100;
+  const studiedAt = (c: any) => new Date(c.progress?.last_studied_at || c.created_at).getTime();
+  const activeGoal = lineupCourses.find(isUnfinished)
+    ?? courses.filter(isUnfinished).sort((a, b) => studiedAt(b) - studiedAt(a))[0];
+  const activeGoalPct = activeGoal?.progress?.overall_percentage || 0;
 
   const totalCourses = courses.length;
   const inProgressCount = courses.filter(c => c.progress && c.progress.overall_percentage > 0 && c.progress.overall_percentage < 100).length;
@@ -126,12 +128,6 @@ export default function InterviewPrepList() {
 
   const quizScores = courses.map(c => c.progress?.quiz_average || 0).filter(s => s > 0);
   const avgQuizScore = quizScores.length ? Math.round(quizScores.reduce((a, b) => a + b, 0) / quizScores.length) : 0;
-
-  const chartData = courses.map(c => ({
-    name: c.title.length > 15 ? c.title.substring(0, 15) + "..." : c.title,
-    Progress: c.progress?.overall_percentage || 0,
-    Quiz: c.progress?.quiz_average || 0
-  }));
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white p-4 md:p-8">
@@ -151,10 +147,30 @@ export default function InterviewPrepList() {
           </button>
         </div>
 
+        {loading ? (
+          <div role="status" className="flex flex-col items-center gap-3 py-32 text-sm text-zinc-400">
+            <BookOpen size={36} className="animate-pulse text-indigo-500" /> Loading your courses...
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-20 px-6 bg-zinc-900 rounded-2xl border border-zinc-800">
+            <XCircle size={40} className="mx-auto mb-4 text-red-400" />
+            <h2 className="text-lg font-bold text-white">Your courses could not be loaded</h2>
+            <p className="mt-2 text-sm text-zinc-400">{loadError}</p>
+            <button onClick={loadDashboard} className="mt-6 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold">
+              Try again
+            </button>
+          </div>
+        ) : (<>
+        {courses.length > 0 && (
+          <StudyPlanPanel courses={lineupCourses} plan={plan} schedule={schedule} onSaved={setPlan} onTimesChanged={refreshCourses} />
+        )}
+
         {/* Study Line-up Section */}
         <CourseLineup
           courses={courses}
           lineupIds={lineupIds}
+          schedule={schedule?.byCourse}
+          plan={plan}
           onUpdateLineup={handleUpdateLineup}
           onOpenNewCourseModal={() => setCreationModalOpen(true)}
         />
@@ -183,73 +199,34 @@ export default function InterviewPrepList() {
               </div>
             </div>
 
-            {/* Hero current focus & chart side-by-side */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-              {/* Left Column: Hero current focus */}
-              {lastStudiedCourse && (
-                <div className="lg:col-span-1 bg-gradient-to-br from-indigo-950/30 to-zinc-900 border border-indigo-900/50 p-6 rounded-2xl flex flex-col justify-between shadow-2xl relative overflow-hidden group">
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-colors" />
-                  <div className="space-y-4">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-indigo-400 uppercase bg-indigo-400/10 px-2.5 py-1 rounded-full border border-indigo-500/20">
-                      <Activity size={10} /> Active Goal
-                    </span>
-                    <div>
-                      <h3 className="font-extrabold text-xl leading-snug text-white line-clamp-2">{lastStudiedCourse.title}</h3>
-                      {lastStudiedCourse.application && (
-                        <p className="text-xs text-zinc-400 mt-2 flex items-center gap-1">
-                          <Briefcase size={12} className="text-indigo-400" /> Linked with {lastStudiedCourse.application.company}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex justify-between text-xs text-zinc-500 mb-1.5">
-                        <span>Course Completion</span>
-                        <span className="font-bold text-indigo-300">{lastStudiedCourse.progress?.overall_percentage || 0}%</span>
-                      </div>
-                      <div className="w-full bg-zinc-800/80 rounded-full h-2 border border-zinc-850">
-                        <div
-                          className="bg-indigo-500 h-2 rounded-full transition-all duration-700"
-                          style={{ width: `${lastStudiedCourse.progress?.overall_percentage || 0}%` }}
-                        />
-                      </div>
-                    </div>
+            {activeGoal && (
+              <div className="bg-zinc-900 border border-indigo-900/50 p-6 rounded-2xl flex flex-col md:flex-row md:items-center gap-6">
+                <div className="flex-1 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-300">
+                    <Activity size={13} /> Active goal
+                  </span>
+                  <h3 className="font-extrabold text-xl leading-snug text-white mt-2">{activeGoal.title}</h3>
+                  {activeGoal.application && (
+                    <p className="text-xs text-zinc-400 mt-2 flex items-center gap-1">
+                      <Briefcase size={12} className="text-indigo-400" /> Linked with {activeGoal.application.company}
+                    </p>
+                  )}
+                  <div className="flex justify-between text-xs text-zinc-400 mt-4 mb-1.5">
+                    <span>Course completion</span>
+                    <span className="font-bold text-indigo-300">{activeGoalPct}%</span>
                   </div>
-                  <button
-                    onClick={() => router.push(`/admin/interview-prep/${lastStudiedCourse.id}`)}
-                    className="mt-6 w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:translate-y-[-2px]"
-                  >
-                    <span>Resume Studying</span>
-                    <ChevronRight size={14} />
-                  </button>
+                  <div className="w-full bg-zinc-800 rounded-full h-2">
+                    <div className="bg-indigo-500 h-2 rounded-full" style={{ width: `${activeGoalPct}%` }} />
+                  </div>
                 </div>
-              )}
-
-              {/* Right Column: Chart */}
-              <div className="lg:col-span-2 bg-zinc-900/60 border border-zinc-800 p-6 rounded-2xl flex flex-col justify-between shadow-2xl">
-                <div>
-                  <h3 className="font-bold text-sm text-zinc-400 flex items-center gap-2 mb-4">
-                    <BarChart2 size={16} className="text-indigo-400" /> Real-time Progress & Performance
-                  </h3>
-                </div>
-                <div className="h-44 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-                      <XAxis dataKey="name" stroke="#71717a" fontSize={10} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#71717a" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '12px', color: '#fff' }}
-                        itemStyle={{ fontSize: '11px' }}
-                      />
-                      <Bar dataKey="Progress" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="Quiz" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <button
+                  onClick={() => router.push(`/admin/interview-prep/${activeGoal.id}`)}
+                  className="shrink-0 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                >
+                  {activeGoalPct > 0 ? "Resume studying" : "Start studying"} <ChevronRight size={14} />
+                </button>
               </div>
-
-            </div>
+            )}
 
           </div>
         )}
@@ -278,37 +255,39 @@ export default function InterviewPrepList() {
             </div>
           </div>
 
-          {loading ? (
-            <div className="flex items-center justify-center py-24 text-zinc-650"><BookOpen size={36} className="animate-pulse text-indigo-500" /></div>
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="text-center py-20 bg-zinc-900/40 rounded-3xl border border-zinc-800 p-8">
               <GraduationCap size={48} className="mx-auto mb-4 text-zinc-700" />
               <h3 className="text-lg font-bold text-zinc-400 mb-2">No courses match filter</h3>
               <p className="text-zinc-600 max-w-sm mx-auto text-sm">Refine your active filter selections or add a new course.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <AnimatePresence>
-                {filtered.map(course => {
+            <div className="space-y-8">
+              {courseGroups.map(group => (
+              <section key={group.label ?? "all"} className="space-y-3">
+              {group.label && <DateSectionHeader label={group.label} count={group.items.length} noun="course" />}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <AnimatePresence initial={false}>
+                {group.items.map(({ item: course, n }) => {
                   const pct = course.progress?.overall_percentage || 0;
                   const mastery = course.progress?.flashcard_mastery || 0;
                   const quizAvg = course.progress?.quiz_average || 0;
                   const moduleCount = course.modules?.length || 0;
                   const lessonCount = course.modules?.reduce((s: number, m: any) => s + (m._count?.lessons || 0), 0) || 0;
-                  const lastStudied = course.progress?.last_studied_at || course.created_at;
 
                   return (
                     <motion.div key={course.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                       onClick={() => router.push(`/admin/interview-prep/${course.id}`)}
                       className="bg-zinc-900/60 border border-zinc-800 hover:bg-zinc-900 hover:border-zinc-700 rounded-2xl p-5 cursor-pointer transition-all group relative flex flex-col justify-between shadow-md">
                       <div>
-                        <div className="absolute top-4 right-4 flex items-center gap-1 z-10">
+                        <div className="absolute top-3 right-3 flex items-center gap-1 z-10">
                           <button
                             onClick={e => toggleCourseInLineup(course.id, e)}
-                            title={lineupIds.includes(course.id) ? "In Study Line-up" : "Add to Study Line-up"}
-                            className={`p-1.5 rounded-lg transition-all text-xs flex items-center gap-1 ${lineupIds.includes(course.id)
+                            title={lineupIds.includes(course.id) ? "Remove from Study Line-up" : "Add to Study Line-up"}
+                            aria-label={`${lineupIds.includes(course.id) ? "Remove from" : "Add to"} Study Line-up: ${course.title}`}
+                            className={`p-2.5 rounded-lg transition-all text-xs flex items-center gap-1 ${lineupIds.includes(course.id)
                                 ? "bg-indigo-600 text-white shadow-sm"
-                                : "bg-zinc-800 text-zinc-400 hover:text-indigo-300 hover:bg-zinc-700 opacity-0 group-hover:opacity-100"
+                                : "bg-zinc-800 text-zinc-400 hover:text-indigo-300 hover:bg-zinc-700"
                               }`}
                           >
                             {lineupIds.includes(course.id) ? (
@@ -318,22 +297,27 @@ export default function InterviewPrepList() {
                             )}
                           </button>
                           <button
-                            onClick={e => handleDelete(course.id, e)}
-                            className="p-1.5 text-zinc-600 hover:text-red-400 hover:bg-red-950/30 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
+                            onClick={e => { e.stopPropagation(); setDeletingCourse(course); }}
+                            title="Delete course"
+                            aria-label={`Delete ${course.title}`}
+                            className="p-2.5 text-zinc-400 hover:text-red-400 hover:bg-red-950/30 rounded-lg transition-colors"
                           >
                             <Trash2 size={14} />
                           </button>
                         </div>
 
-                        <div className="flex items-start gap-2 mb-3 pr-16">
+                        <div className="flex items-start gap-2 mb-3 pr-20">
+                          <NumberBadge n={n} />
                           {course.source_type === "pdf" ?
-                            <FileText size={15} className="text-indigo-400 mt-0.5 shrink-0" /> :
-                            <Zap size={15} className="text-amber-400 mt-0.5 shrink-0" />}
-                          <h3 className="font-bold text-[15px] text-white leading-tight">{course.title}</h3>
+                            <FileText size={15} className="text-indigo-400 mt-1 shrink-0" /> :
+                            course.source_type === "manual_topics" ?
+                              <ListFilter size={15} className="text-emerald-400 mt-1 shrink-0" /> :
+                              <Zap size={15} className="text-amber-400 mt-1 shrink-0" />}
+                          <h3 className="font-bold text-[15px] text-white leading-snug min-w-0 break-words">{course.title}</h3>
                         </div>
 
                         <div className="flex flex-wrap gap-2 mb-4">
-                          <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400 border border-zinc-700/50">{course.source_type === "pdf" ? "PDF" : "Text"}</span>
+                          <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400 border border-zinc-700/50">{SOURCE_LABEL[course.source_type] ?? "Text"}</span>
                           {course.application && (
                             <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-md bg-indigo-950/40 text-indigo-400 border border-indigo-900/40 flex items-center gap-1">
                               <Briefcase size={10} /> {course.application.company}
@@ -368,7 +352,7 @@ export default function InterviewPrepList() {
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] text-zinc-500 mt-3 pt-3 border-t border-zinc-800 font-semibold">
-                        <span className="flex items-center gap-1"><Clock size={11} /> {new Date(lastStudied).toLocaleDateString()}</span>
+                        <span className="flex items-center gap-1"><Clock size={11} /> {sort === "created" ? "Created" : "Studied"} {new Date(cardDate(course)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
                         {quizAvg > 0 && (
                           <span className={`flex items-center gap-1 font-bold ${quizAvg >= 80 ? "text-emerald-400" : quizAvg >= 60 ? "text-amber-400" : "text-red-400"}`}>
                             <BarChart2 size={11} /> Quiz: {quizAvg}%
@@ -379,9 +363,13 @@ export default function InterviewPrepList() {
                   );
                 })}
               </AnimatePresence>
+              </div>
+              </section>
+              ))}
             </div>
           )}
         </div>
+        </>)}
 
       </div>
 
@@ -463,37 +451,16 @@ export default function InterviewPrepList() {
         )}
       </AnimatePresence>
 
-      {/* Confirmation Modal */}
-      <AnimatePresence>
-        {confirmModal?.isOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-zinc-900 border border-zinc-800 w-full max-w-sm rounded-2xl shadow-2xl p-6 relative overflow-hidden"
-            >
-              <h3 className="text-lg font-bold text-white mb-2">{confirmModal.title}</h3>
-              <p className="text-zinc-400 text-sm mb-6 leading-relaxed">{confirmModal.message}</p>
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => setConfirmModal(null)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-750 text-zinc-350"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={confirmModal.onConfirm}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white"
-                >
-                  Delete
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
+      {deletingCourse && (
+        <ConfirmDeleteDialog
+          title={<>Delete &ldquo;{deletingCourse.title}&rdquo;?</>}
+          description="This deletes the course with all its modules, lessons, quizzes and progress. It can't be undone."
+          confirmLabel="Delete course"
+          successMessage="Course deleted"
+          onConfirm={() => deleteCourse(deletingCourse.id)}
+          onClose={() => setDeletingCourse(null)}
+        />
+      )}
     </div>
   );
 }
