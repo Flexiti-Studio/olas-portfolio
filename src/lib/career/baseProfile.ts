@@ -16,8 +16,10 @@ Portfolio: https://ola.flexitistudio.com
 LinkedIn: https://www.linkedin.com/in/ola-olasunkanmi/
 GitHub: https://github.com/nicxd531
 
+YEARS OF EXPERIENCE: 5 (since January 2022). Use this figure even if an older CV or note says fewer, and never state more.
+
 PROFESSIONAL SUMMARY:
-Passionate Full Stack, Mobile & AI Developer with 3+ years of hands-on experience designing, building, and deploying scalable web and mobile applications. Proven track record of reducing manual workflows by up to 60% through custom automation systems, improving platform stability, and delivering revenue-generating digital products. Combines deep technical expertise across the full JavaScript/TypeScript ecosystem with AI/ML integration skills (LangChain, RAG, CrewAI) to build intelligent, data-driven software solutions. Strong communicator with experience tutoring junior developers and leading cross-functional implementation projects.
+Full Stack Software Engineer (Web, Mobile & AI) with 5 years of hands-on experience designing, building, and deploying scalable web and mobile applications. Proven track record of reducing manual workflows by up to 60% through custom automation systems, improving platform stability, and delivering revenue-generating digital products. Combines deep technical expertise across the full JavaScript/TypeScript ecosystem with AI/ML integration skills (LangChain, RAG, CrewAI) to build intelligent, data-driven software solutions. Strong communicator with experience tutoring junior developers and leading cross-functional implementation projects.
 
 TECHNICAL SKILLS:
 - Frontend: HTML5, CSS3, JavaScript (ES6+), TypeScript, React.js, Next.js 14 (App Router), React Native (Expo), Bootstrap 5, Tailwind CSS, Framer Motion, Shadcn/UI
@@ -55,6 +57,7 @@ Volunteer Frontend Developer | College Match | Remote | Jan 2022 – Present
 KEY PROJECTS:
 
 Ola's Portfolio & Admin Studio (Next.js 14, TypeScript, PostgreSQL, Prisma, Cloudflare R2, OpenAI API)
+Link: https://ola.flexitistudio.com
 - Built a full production-grade personal brand platform with an integrated admin studio featuring: AI-powered Speed Apply (CV tailoring + cover letter generation), Application Tracker, Creator Project Manager, Knowledge Hub, Goals Tracker, and AI Content Generation pipelines.
 - Integrated OpenAI GPT-4o for real-time CV generation and cover letter writing, achieving ATS-optimized output tailored to individual job descriptions.
 - Engineered direct file uploads to Cloudflare R2 with streaming-capable presigned URL delivery, supporting video/image asset management at scale.

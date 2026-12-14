@@ -59,6 +59,17 @@ export default function AtsCvTemplate({ data }: { data: any }) {
         )}
       </div>
 
+      {/* ── SKILLS & EXPERTISE ── */}
+      <SectionHeader title="Skills &amp; Expertise" />
+      <div className="mb-4 space-y-1 text-[12px]">
+        {data.skills?.map((cat: any, i: number) => (
+          <div key={i}>
+            <span className="font-bold">{cat.category}:</span>{" "}
+            <span dangerouslySetInnerHTML={{ __html: cat.items.join(", ") }} />
+          </div>
+        ))}
+      </div>
+
       {/* ── PROFESSIONAL EXPERIENCE ── */}
       <SectionHeader title="Professional Experience" />
       <div className="mb-4 space-y-5">
@@ -98,6 +109,33 @@ export default function AtsCvTemplate({ data }: { data: any }) {
         ))}
       </div>
 
+      {/* ── PROJECTS ── */}
+      {data.projects?.length > 0 && (
+        <>
+          <SectionHeader title="Projects" />
+          <div className="mb-4 space-y-4">
+            {data.projects.map((project: any, i: number) => (
+              <div key={i}>
+                <div className="font-bold italic text-[12.5px]">{project.name}</div>
+                {project.link && (
+                  <a href={project.link} className="text-blue-700 underline text-[11.5px]">{project.link}</a>
+                )}
+                <ul className="list-disc pl-5 space-y-0.5 mt-1 text-[12px]">
+                  {project.bullets?.map((bullet: string, j: number) => (
+                    <li key={j} dangerouslySetInnerHTML={{ __html: bullet }} />
+                  ))}
+                </ul>
+                {project.technologies && (
+                  <div className="text-[11.5px] mt-1">
+                    <span className="font-bold">Technologies: </span>{project.technologies}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       {/* ── EDUCATION ── */}
       <SectionHeader title="Education" />
       <div className="mb-4 space-y-3">
@@ -119,17 +157,6 @@ export default function AtsCvTemplate({ data }: { data: any }) {
                 </ul>
               </div>
             )}
-          </div>
-        ))}
-      </div>
-
-      {/* ── SKILLS & EXPERTISE ── */}
-      <SectionHeader title="Skills &amp; Expertise" />
-      <div className="mb-4 space-y-1 text-[12px]">
-        {data.skills?.map((cat: any, i: number) => (
-          <div key={i}>
-            <span className="font-bold">{cat.category}:</span>{" "}
-            <span dangerouslySetInnerHTML={{ __html: cat.items.join(", ") }} />
           </div>
         ))}
       </div>

@@ -34,8 +34,8 @@ export default function SpeedApplier() {
     phone: "+234 808 629 8113",
     location: "Lagos, Nigeria",
     zipCode: "100001",
-    role: "Full Stack Web, Mobile & AI Developer",
-    experience: "3",
+    role: "Full Stack Software Engineer (Web, Mobile & AI)",
+    experience: "5",
     linkedin: "https://www.linkedin.com/in/ola-olasunkanmi/",
     github: "https://github.com/nicxd531",
     portfolio: PORTFOLIOS[portfolio].url,
@@ -43,12 +43,12 @@ export default function SpeedApplier() {
   };
 
   const targetJobs = [
-    "Full Stack Developer",
+    "Senior Full Stack Developer",
     "Software Engineer",
-    "Frontend Developer",
-    "Backend Developer",
+    "Senior React Developer",
+    "Node.js Backend Developer",
     "AI Automation Engineer",
-    "Mobile App Developer"
+    "React Native Developer"
   ];
 
   const [toast, setToast] = useState<string | null>(null);
@@ -259,7 +259,7 @@ export default function SpeedApplier() {
       // Download Cover Letter PDF
       const clModule = await import('./CoverLetterPdfTemplate');
       const CoverLetterPdfTemplate = clModule.default;
-      const clBlob = await pdf(<CoverLetterPdfTemplate content={generatedCoverLetter} />).toBlob();
+      const clBlob = await pdf(<CoverLetterPdfTemplate content={generatedCoverLetter} contact={generatedCv?.personal_info} />).toBlob();
       const clUrl = URL.createObjectURL(clBlob);
       setPreviewClBlobUrl(clUrl);
       const clA = document.createElement("a");
@@ -618,7 +618,7 @@ export default function SpeedApplier() {
                     <AtsCvTemplate data={generatedCv} />
                   </div>
                   <div className={activeTab === "cover_letter" ? "block" : "hidden"}>
-                    <CoverLetterPreview content={generatedCoverLetter} />
+                    <CoverLetterPreview content={generatedCoverLetter} contact={generatedCv?.personal_info} />
                   </div>
                 </div>
               </div>

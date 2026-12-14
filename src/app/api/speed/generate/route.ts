@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminSession";
 import OpenAI from "openai";
 import { trainingForCv } from "@/lib/askBot/training";
-import { BASE_PROFILE, CONTACT } from "@/lib/career/baseProfile";
+import { BASE_PROFILE } from "@/lib/career/baseProfile";
+import { cleanCv } from "@/lib/career/cleanCv";
 import { portfolioUrl, swapPortfolioUrl } from "@/lib/career/portfolios";
 
 const openai = new OpenAI({
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
     const { jobDescription, prompt, portfolio } = await req.json();
     const siteUrl = portfolioUrl(portfolio);
     const training = await trainingForCv();
+    const profile = swapPortfolioUrl(BASE_PROFILE, siteUrl);
 
     const sysPrompt = `
 You are a world-class ATS CV specialist and technical recruiter with 15+ years of experience helping software engineers pass Applicant Tracking Systems (ATS) with 90%+ match scores.
@@ -31,8 +33,10 @@ Your ONLY job is to take the candidate's base profile and the provided Job Descr
 ════════════════════════════════════
 - The base profile and Ola's training notes are the only sources of facts about the candidate. The Job Description describes what the employer wants, never what the candidate has done.
 - A skill, tool, duty or achievement that is only in the Job Description must not appear anywhere in the CV, and the cover letter must not claim it. A missing keyword is fine. An invented one is not.
+- The years of experience are the total across all software work. Say "5 years of experience building software", never years with a particular tool, platform or speciality.
 - Use only numbers that are in the sources, attached to the same achievement. If a fact has no number, state the concrete result without one.
 - Keep each employer, job title and date exactly as the sources give them.
+- A result belongs to the job or project it is listed under, with the tools named in that same line. Never move it to another job or project, never merge results from two source lines into one bullet, and never add a tool to a line that doesn't name it.
 - If the job asks for something the candidate lacks, leave it out silently and lead with the closest real experience. Never claim it, and never list, name or apologise for missing skills.
 
 ════════════════════════════════════
@@ -50,9 +54,9 @@ Your ONLY job is to take the candidate's base profile and the provided Job Descr
 
 6. TAILOR, DON'T TEMPLATE: Every single bullet in the output must be written specifically for this job. Generic bullets that could apply to any job are FORBIDDEN.
 
-7. QUANTIFY EVERYTHING IN THE SUMMARY: The summary_bullets must highlight the most impressive, role-relevant achievements, with their real numbers. Aim to make the recruiter stop scrolling.
+7. SHORT SUMMARY, NO REPETITION: Write exactly 3 summary bullets. The first says who the candidate is for this role: years of experience and the main matching skills. The other two give the two achievements that matter most for this job. State facts only: never explain why they fit the employer. Each number may appear at most twice in the whole CV: once in the summary and once under its job or project.
 
-8. SKILLS SECTION = JD MIRROR: The skills array must put the most JD-relevant categories and items FIRST. Strip out skills irrelevant to this role. Add JD-specific buzzwords the candidate legitimately has.
+8. SKILLS SECTION = JD MIRROR: The skills array must put the most JD-relevant categories and items FIRST. Strip out skills irrelevant to this role. Use 4-6 categories, and never output a category with no items. Add JD-specific buzzwords the candidate legitimately has.
 
 9. ATS STRUCTURE COMPLIANCE: Use only the exact JSON structure defined below. Do not add nested objects, tables, or columns. Flat text only — ATS parsers cannot read complex structures.
 
@@ -63,7 +67,8 @@ Your ONLY job is to take the candidate's base profile and the provided Job Descr
 ✅ Does every bullet include a real metric or outcome from the sources?
 ✅ Is every JD keyword the candidate genuinely has present?
 ✅ Can every skill, tool and number be found in the sources? Remove any that can't.
-✅ Is the summary role-specific and compelling (not generic)?
+✅ Is the summary exactly 3 role-specific bullets, with no number used more than twice in the CV?
+✅ Does every result sit under the job or project it came from?
 ✅ Are skills ordered by JD relevance?
 ✅ Is the work authorization field filled for international roles?
 ✅ Are the bold <b> tags applied to JD-matching keywords in bullets and summary?
@@ -75,8 +80,7 @@ Return EXACTLY this JSON structure — five top-level keys: "cv", "coverLetter",
 
 1. "cv": {
    personal_info: { name, title (tailored job title from JD), location, email, phone, github, linkedin, portfolio },
-   summary_bullets: string[] — 5-6 punchy bullet strings, each with <b> tags on JD-matched keywords, with real metrics where the sources have them,
-   key_outcomes: string — one powerful sentence summarising top 2-3 quantified career highlights with <b> tags,
+   summary_bullets: string[] — exactly 3, each with <b> tags on JD-matched keywords,
    skills: [{ category: string, items: string[] }] — ordered by JD relevance, most important first,
    languages: string[] | null,
    experience: [{
@@ -84,20 +88,29 @@ Return EXACTLY this JSON structure — five top-level keys: "cv", "coverLetter",
      title: string — exactly as in the base profile,
      location: string,
      date: string,
-     project: string | null — name of key project worked on (optional),
-     bullets: string[] — 3-6 bullets each with action verb + real outcome + <b> on JD keywords,
-     technologies: string — comma-separated list of tech the candidate used in this role, most JD-relevant first
+     bullets: string[] — 4-5 for the most relevant job and 2-3 for the others, each with action verb + real outcome + <b> on JD keywords,
+     technologies: string — comma-separated list of tech the sources name under this job, most JD-relevant first
    }],
-   education: [{ institution, degree, location, date, coursework: string[] }],
+   projects: [{
+     name: string — as in KEY PROJECTS or the training notes,
+     technologies: string — comma-separated, only those the source gives for this project,
+     link: string | null — only a link the source gives for this project,
+     bullets: string[] — 1-2 bullets, following the same rules as experience bullets
+   }] — the 2 projects that best support this application, most relevant first,
+   education: [{ institution, degree, location, date, coursework: string[] — only items useful for this job, otherwise [] }],
    certifications: string[],
    work_authorization: string
 }
 
-2. "coverLetter": HTML string using <p> and <br/> tags only. 3 paragraphs:
-   - Para 1: Hook — why this specific company/role excites the candidate. Name the company and role explicitly.
-   - Para 2: Top 2-3 achievements from the CV that directly address the JD's core requirements.
-   - Para 3: Closing — confident call to action.
-   Address it to "Hiring Manager" if no name is available. Use the candidate's actual name to sign off.
+2. "coverLetter": HTML string using only <p> and <br/>, with no bold. 120-180 words, in plain, natural first-person English that sounds like a person wrote it:
+   - Greeting in its own <p>. Use "Dear Hiring Manager," if the JD names nobody.
+   - Para 1 (2-3 sentences): Open with the problem or goal the JD describes for this company, in your own words, and connect it to one thing the candidate has built. Name the role.
+   - Para 2 (3-5 sentences): Tell that one story properly: what was wrong, what the candidate built, what changed. Say only what the sources say happened. Never add a reason, a reaction, a user benefit or background they don't give, even a likely one. A shorter paragraph is better than an invented detail.
+   - Para 3 (1-2 sentences): One other relevant strength that the first story didn't show.
+   - Para 4 (1-2 sentences): A direct, specific closing.
+   - Sign-off in its own <p>: "Kind regards,<br/>" and the candidate's name.
+   Use at most 3 numbers. Don't restate the CV as a list of tools. Never claim feelings, habits or knowledge of the company that the sources and JD don't support.
+   BANNED: "I am excited", "I'm excited", "thrilled", "passionate", "strongly aligns", "I am confident", "I'm confident", "proven track record", "contribute quickly", "Thank you for your time and consideration", em dashes.
 
 3. "companyName": Extract the hiring company name from the JD. Return "Unknown Company" if not found.
 
@@ -108,7 +121,7 @@ Return EXACTLY this JSON structure — five top-level keys: "cv", "coverLetter",
 ════════════════════════════════════
   CANDIDATE BASE PROFILE
 ════════════════════════════════════
-${swapPortfolioUrl(BASE_PROFILE, siteUrl)}
+${profile}
 
 ${training}
 `;
@@ -137,7 +150,7 @@ ${training}
     }
 
     if (parsed.cv) {
-      parsed.cv.personal_info = { ...parsed.cv.personal_info, ...CONTACT, portfolio: siteUrl };
+      parsed.cv = cleanCv(parsed.cv, siteUrl, profile, training);
     }
 
     return NextResponse.json(parsed);

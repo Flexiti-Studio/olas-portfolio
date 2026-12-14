@@ -1,5 +1,11 @@
 # Project State
 
+- Speed Apply CV and cover letter output, 2026-12-14:
+  - **Order**: summary (3 bullets), skills, experience, projects, education. `AtsCvTemplate` (preview) and `AtsCvPdfTemplate` (PDF) are separate files: change both. `/task` uses them too.
+  - **Checks in code**: `cleanCv` (`src/lib/career/cleanCv.ts`) drops empty lines, caps lists, and keeps a job's tools and a project's link only if `BASE_PROFILE` or Training names them. A tool missing from a CV job usually means it is missing from that job's section in the profile.
+  - **PDF text**: use `htmlToText` / `letterParagraphs` (`src/lib/career/htmlToText.ts`), which decode entities. Word splitting is off in both PDF templates.
+  - Experience is 5 years in total since January 2022, never per tool. Set in `baseProfile.ts` and the Quick Copy card in `SpeedApplier.tsx`.
+
 - Admin API lock (2026-12-13). Every new route under `src/app/api` must start with a guard unless it is listed as open here:
   - **Admin-only**: everything except the routes below calls `requireAdmin()` first, including `/api/uploads` (GET too, so journal and strategy images show only when signed in; responses are `Cache-Control: private`), `/api/trading/library/images` and `/api/dev/*`.
   - **Open on purpose**: `/api/demo`, `GET /api/widget/update` (but `?history=true` is admin-only), `/api/focus/*` (desktop widget; the server does not check its `X-Widget-Key`), Telegram webhooks. Cron and MT5 routes check their own secrets.

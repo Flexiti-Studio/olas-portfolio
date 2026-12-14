@@ -1,32 +1,40 @@
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { Document, Font, Link, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { letterParagraphs } from '@/lib/career/htmlToText';
+import type { LetterContact } from './CoverLetterPreview';
+
+// Never split words across lines.
+Font.registerHyphenationCallback((word) => [word]);
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontFamily: 'Helvetica', fontSize: 11, color: '#000', backgroundColor: '#fff', lineHeight: 1.6 },
-  paragraph: { marginBottom: 12, textAlign: 'justify' }
+  page: { padding: 48, fontFamily: 'Helvetica', fontSize: 11, color: '#000', backgroundColor: '#fff', lineHeight: 1.6 },
+  header: { borderBottomWidth: 1, borderBottomColor: '#1a3f7a', paddingBottom: 10, marginBottom: 24 },
+  name: { fontSize: 18, fontWeight: 'bold', lineHeight: 1.3 },
+  contact: { fontSize: 9.5, lineHeight: 1.5 },
+  link: { color: '#1a4fa0', textDecoration: 'underline' },
+  paragraph: { marginBottom: 12 },
 });
 
-// Helper to convert basic HTML to react-pdf components
-// It splits by <br/>, <p>, and basic tags.
-const parseHtmlToText = (html: string) => {
-  if (!html) return [];
-  // Split by paragraph or br tags
-  const blocks = html.split(/<p>|<\/p>|<br\s*\/?>/i).filter(b => b.trim().length > 0);
-  return blocks.map(block => block.replace(/<[^>]*>?/gm, '').trim());
-};
-
-export default function CoverLetterPdfTemplate({ content }: { content: string }) {
+export default function CoverLetterPdfTemplate({ content, contact }: { content: string; contact?: LetterContact }) {
   if (!content) return null;
-  const paragraphs = parseHtmlToText(content);
+  const links = [contact?.portfolio, contact?.linkedin, contact?.github].filter((url): url is string => Boolean(url));
 
   return (
-    <Document>
+    <Document title={contact?.name ? `${contact.name} - Cover Letter` : 'Cover Letter'} author={contact?.name}>
       <Page size="A4" style={styles.page}>
-        <View style={{ marginBottom: 30 }}>
-          {/* Header spacer if needed */}
-        </View>
-        {paragraphs.map((p, i) => (
-          <Text key={i} style={styles.paragraph}>{p}</Text>
+        {contact?.name && (
+          <View style={styles.header}>
+            <Text style={styles.name}>{contact.name}</Text>
+            <Text style={styles.contact}>
+              {[contact.email, contact.phone, contact.location].filter(Boolean).join('  |  ')}
+            </Text>
+            {links.map((url) => (
+              <Link key={url} src={url} style={[styles.contact, styles.link]}>{url}</Link>
+            ))}
+          </View>
+        )}
+        {letterParagraphs(content).map((paragraph, i) => (
+          <Text key={i} style={styles.paragraph}>{paragraph}</Text>
         ))}
       </Page>
     </Document>
